@@ -1,23 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- fix-1: app-logo Mijn Tuin -->
+  <!-- fix-30: nieuw app-logo Mijn Tuin: vier plantvakken met een scheut en een bloem -->
+  <defs><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath></defs>
+  <g clip-path="url(#r)">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3B6351"/>
-      <stop offset="1" stop-color="#1F372C"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3E6854"/><stop offset="1" stop-color="#22392E"/>
     </linearGradient>
-    <clipPath id="clip"><rect width="512" height="512" rx="112"/></clipPath>
   </defs>
-  <g clip-path="url(#clip)">
-    <rect width="512" height="512" fill="url(#bg)"/>
-    <g stroke="#FAF7F0" stroke-opacity="0.09" stroke-width="3">
-      <path d="M0 128H512M0 256H512M0 384H512M128 0V512M256 0V512M384 0V512"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- vier plantvakken van 2 x 2 m -->
+  <g fill="#8A6346">
+    <rect x="80" y="236" width="168" height="96" rx="20"/>
+    <rect x="264" y="236" width="168" height="96" rx="20"/>
+    <rect x="80" y="348" width="168" height="96" rx="20"/>
+    <rect x="264" y="348" width="168" height="96" rx="20"/>
+  </g>
+  <g fill="#A9C79B">
+    <circle cx="136" cy="396" r="22"/><circle cx="182" cy="404" r="16"/>
+    <circle cx="350" cy="404" r="22"/><circle cx="388" cy="392" r="15"/>
+  </g>
+  <!-- scheut uit het vak linksboven -->
+  <path d="M164 282 C164 230 166 196 174 160" fill="none" stroke="#FAF7F0" stroke-width="16" stroke-linecap="round"/>
+  <path d="M172 174 C130 176 92 150 80 98 C134 94 170 124 172 174 Z" fill="#A9C79B"/>
+  <path d="M178 164 C190 112 236 84 300 92 C288 150 236 174 178 164 Z" fill="#FAF7F0"/>
+  <!-- bloem uit het vak rechtsboven -->
+  <path d="M348 282 C348 240 352 210 356 180" fill="none" stroke="#FAF7F0" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(358 152)">
+    <g fill="#E0B13E">
+      <circle cx="0" cy="-32" r="24"/><circle cx="30" cy="-10" r="24"/><circle cx="19" cy="26" r="24"/>
+      <circle cx="-19" cy="26" r="24"/><circle cx="-30" cy="-10" r="24"/>
     </g>
-    <ellipse cx="256" cy="436" rx="74" ry="15" fill="#C99A2E"/>
-    <path d="M256 436C256 436 132 322 132 222A124 124 0 1 1 380 222C380 322 256 436 256 436Z" fill="#FAF7F0"/>
-    <g transform="translate(166 128) scale(7.5)" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M12 23V12" fill="none" stroke="#2C4A3B" stroke-width="1.5"/>
-      <path d="M12 12C12 7 9 4 4 3c0 5 2 9 8 9z" fill="#7A9B76" stroke="#2C4A3B" stroke-width="1.1"/>
-      <path d="M12 12c0-6 3-9 8-10 0 6-2 10-8 10z" fill="#2C4A3B" stroke="#2C4A3B" stroke-width="1.1"/>
-    </g>
+    <circle r="15" fill="#5C4433"/>
+  </g>
   </g>
 </svg>
