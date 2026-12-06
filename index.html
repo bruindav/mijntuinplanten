@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-31 -->
+<!-- fix-32 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -210,7 +210,14 @@
   #vakGrid.editing .vak .vak-label{position:static;font-size:0.72rem;color:var(--ink);}
   #vakGrid.editing .vak.selected{background:rgba(201,154,46,0.55);box-shadow:0 0 0 2px var(--ink);}
   #drawPreview{position:absolute;display:none;pointer-events:none;border:2px dashed var(--ochre);background:rgba(201,154,46,0.28);border-radius:4px;}
-  #editBar{display:none;margin:8px 0 0;padding:9px 11px;border:1px solid var(--ochre);background:#FBF5E6;border-radius:10px;font-size:0.8rem;line-height:1.45;}
+  /* fix-32: het actiemenu van Raster bewerken zweeft onderaan het scherm, ook bij een groot tuindeel */
+  #editBar{display:none;position:fixed;z-index:90;left:50%;transform:translateX(-50%);
+    bottom:calc(12px + env(safe-area-inset-bottom, 0px));width:calc(100% - 24px);max-width:560px;box-sizing:border-box;
+    padding:11px 13px;border:1px solid var(--ochre);background:#FBF5E6;border-radius:12px;font-size:0.82rem;line-height:1.45;
+    box-shadow:0 6px 24px rgba(34,40,31,0.28);}
+  #editBar .acts .push{margin-left:auto;}
+  body.grid-editing{padding-bottom:150px;}
+  body.grid-editing .toast{bottom:calc(var(--edit-bar-h, 110px) + 24px);}
   #editBar .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;}
   #editBar .acts button{padding:5px 11px;font-size:0.76rem;}
   #vakPickerWrap{overflow:auto;max-height:280px;border:1px solid var(--line);border-radius:8px;background:var(--paper-dim);}
@@ -513,6 +520,9 @@
     border-top:1px solid var(--line);padding-top:14px;
   }
   .modal-actions{display:flex;justify-content:space-between;margin-top:20px;gap:10px;}
+  /* fix-32: Opslaan en Annuleren in Instellingen blijven onderaan in beeld */
+  .modal-actions.sticky-actions{position:sticky;bottom:-20px;z-index:5;margin:20px -22px -22px;padding:12px 22px calc(14px + 20px);
+    background:var(--paper);border-top:1px solid var(--line);border-radius:0 0 14px 14px;box-shadow:0 -6px 14px rgba(34,40,31,0.08);}
 
   /* Identify panel */
   .identify-box{
@@ -933,8 +943,9 @@
       <button class="btn-outline" type="button" data-info="help">Help</button>
       <button class="btn-outline" type="button" data-info="privacy">Privacy &amp; disclaimer</button>
     </div>
-    <div class="modal-actions">
+    <div class="modal-actions sticky-actions">
       <div style="flex:1;"></div>
+      <button class="btn-outline" id="cancelSettingsBtn" type="button">Annuleren</button>
       <button class="btn-primary" id="saveSettingsBtn">Opslaan</button>
     </div>
   </div>
@@ -946,12 +957,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-31</footer>
+<footer class="app-version mono">versie fix-32</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-32: actiemenu van Raster bewerken zweeft onderaan; Opslaan in Instellingen blijft in beeld
   // fix-31: tuindelen met een eigen naam, elk op een raster van 50 x 50 cm waarop je plantvakken tekent
   // fix-29: helppagina en privacyverklaring met disclaimer, te openen vanaf het startscherm en uit Instellingen
   // fix-28: gebruik zonder account met opslag op het apparaat (IndexedDB); back-up exporteren en importeren
@@ -1404,6 +1416,7 @@
     setTimeout(() => $("partsEditor").scrollIntoView({ block: "start" }), 50);
   };
   $("closeSettingsModal").onclick = () => $("settingsModalBackdrop").classList.remove("active");
+  $("cancelSettingsBtn").onclick = () => $("settingsModalBackdrop").classList.remove("active"); // fix-32
 
   // Tuindelen beheren (fix-31). Changes are kept in a draft and saved with the Opslaan button.
   let draftParts = [], draftMoves = [];
@@ -1697,30 +1710,35 @@
   }
   function renderEditBar() {
     const bar = $("editBar");
+    document.body.classList.toggle("grid-editing", gridEdit);
     if (!gridEdit) { bar.style.display = "none"; bar.innerHTML = ""; return; }
     bar.style.display = "block";
+    const done = '<button type="button" class="btn-primary push" data-act="done">Klaar</button>';
     const t = currentPart();
     const v = t.vakken.find(x => x.id === editVakId);
     if (editCorner) {
       bar.innerHTML = `${redrawing && v ? `Nieuwe plek voor vak ${v.n}: ` : ""}tik nu de <b>tweede hoek</b> aan. Tik hetzelfde hokje nog eens voor een vak van één hokje.
-        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button></div>`;
+        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button>${done}</div>`;
     } else if (redrawing && v) {
       bar.innerHTML = `Teken vak ${v.n} opnieuw: tik de <b>eerste hoek</b> aan. De planten blijven in het vak.
-        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button></div>`;
+        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button>${done}</div>`;
     } else if (v) {
       const n = plantsInVak(t.id, v.id).length;
       bar.innerHTML = `<b>Vak ${v.n}</b> · ${vakSize(v)} · ${n} plant${n === 1 ? "" : "en"}
-        <div class="acts"><button type="button" class="btn-outline" data-act="redraw">Opnieuw tekenen</button><button type="button" class="btn-danger" data-act="delete">Verwijderen</button><button type="button" class="btn-outline" data-act="cancel">Sluiten</button></div>`;
+        <div class="acts"><button type="button" class="btn-outline" data-act="redraw">Opnieuw tekenen</button><button type="button" class="btn-danger" data-act="delete">Verwijderen</button><button type="button" class="btn-outline" data-act="cancel">Sluiten</button>${done}</div>`;
     } else {
-      bar.innerHTML = "Tik twee hokjes aan als hoeken om een <b>plantvak</b> te tekenen. Tik een vak aan om het te verplaatsen, groter of kleiner te maken of te verwijderen. Klaar? Tik op <b>Klaar</b>.";
+      bar.innerHTML = `<b>Raster bewerken</b> · Tik twee hokjes aan als hoeken om een plantvak te tekenen. Tik een vak aan om het te verplaatsen, groter of kleiner te maken of te verwijderen.
+        <div class="acts">${done}</div>`;
     }
     bar.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
       const act = b.dataset.act;
       if (act === "cancel") { editCorner = null; hoverCell = null; if (redrawing) redrawing = false; else editVakId = null; }
       if (act === "redraw") { redrawing = true; editCorner = null; }
       if (act === "delete") { deleteVak(editVakId); return; }
+      if (act === "done") { setGridEdit(false); return; }
       renderGrid();
     });
+    document.body.style.setProperty("--edit-bar-h", bar.offsetHeight + "px");
   }
 
   // Drag a plant name to another vak. Works with mouse and finger; the page scrolls along near the edges.
@@ -3089,7 +3107,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-31", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-32", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
