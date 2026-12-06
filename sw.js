@@ -1,7 +1,7 @@
-// fix-30
+// fix-31
 // Service worker voor Mijn Tuin: maakt de app installeerbaar.
 // Netwerk eerst, zodat een nieuwe versie direct zichtbaar is; de cache is alleen de terugval zonder verbinding.
-const CACHE = "mijntuin-fix-30";
+const CACHE = "mijntuin-fix-31";
 const SHELL = [
   "./",
   "./index.html",

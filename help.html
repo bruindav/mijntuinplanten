@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app -->
+<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -70,16 +70,22 @@
       <tr><td>Inloggen met Google</td><td>In de cloud (Google Firebase).</td><td>Bedoeld voor de eigenaar van de tuin. Op elk apparaat waar je inlogt zie je dezelfde tuin.</td></tr>
     </tbody>
   </table>
-  <p>Bovenaan staan drie tabbladen: <b>Tuin</b>, <b>Planten</b> en <b>Kalender</b>. Met het <b>+</b> bovenaan voeg je een plant toe. Via <b>Instellingen</b> stel je de afmetingen van je tuin in, maak je een back-up en vul je de sleutels voor de herkennings- en AI-diensten in.</p>
+  <p>Bovenaan staan drie tabbladen: <b>Tuin</b>, <b>Planten</b> en <b>Kalender</b>. Met het <b>+</b> bovenaan voeg je een plant toe. Via <b>Instellingen</b> beheer je je tuindelen, maak je een back-up en vul je de sleutels voor de herkennings- en AI-diensten in.</p>
   <p>Wil je terug naar het startscherm, bijvoorbeeld om van manier te wisselen? Gebruik <b>Startscherm</b> (op dit apparaat) of <b>Uitloggen</b> (met account). Je tuin op het apparaat blijft daarbij gewoon bewaard.</p>
 
-  <h2 id="tuin">Tuin: plantvakken</h2>
+  <h2 id="tuin">Tuin: tuindelen en plantvakken</h2>
   <ul>
-    <li>De voortuin en achtertuin zijn verdeeld in <b>plantvakken van 2 &times; 2 m</b>, met namen als A1, B3. Stel de breedte en diepte in bij <b>Instellingen</b>.</li>
-    <li>Tik een vak aan om te zien welke planten erin staan of om er een plant aan toe te voegen.</li>
-    <li><b>Sleep</b> een plant naar een ander vak om hem te verplaatsen.</li>
-    <li>Optioneel kun je een foto van je tuin als achtergrond onder de vakken leggen, als referentie.</li>
+    <li>Je tuin bestaat uit <b>tuindelen</b> met een eigen naam, zoals voortuin, border, moestuin of &ldquo;tijdelijke opslag&rdquo;. Bovenaan het tabblad Tuin kies je het tuindeel.</li>
+    <li>Met <b>Tuindelen</b> (of in <b>Instellingen</b>) voeg je tuindelen toe, geef je ze een naam en een breedte en diepte, zet je ze in volgorde of verwijder je ze. Staan er planten in een tuindeel dat je verwijdert, dan kies je naar welk tuindeel ze gaan; ze komen daar zonder vak te staan. Er raakt nooit een plant kwijt.</li>
+    <li>Elk tuindeel is een <b>raster van hokjes van 50 &times; 50 cm</b>. De dikkere lijnen liggen om de meter.</li>
+    <li>Met <b>Raster bewerken</b> teken je <b>plantvakken</b>: tik twee hokjes aan als hoeken. Tik hetzelfde hokje twee keer voor een vak van één hokje, bijvoorbeeld voor een boom in het gazon. Plantvakken mogen niet overlappen en krijgen vanzelf een nummer.</li>
+    <li>Tik in Raster bewerken een vak aan om het <b>opnieuw te tekenen</b> (verplaatsen, groter of kleiner) of te <b>verwijderen</b>. Een vak met planten kun je niet verwijderen; zet die planten eerst in een ander vak. Tik op <b>Klaar</b> als je klaar bent.</li>
+    <li>Een leeg plantvak toont een <b>+</b>: tik erop om er een plant in te zetten. In een vak kunnen meerdere planten staan; tik het vak aan om ze te zien.</li>
+    <li><b>Sleep</b> een plantnaam naar een ander vak om de plant te verplaatsen.</li>
+    <li>Met <b>&minus;</b> en <b>+</b> zoom je in en uit. Bij een grote tuin kun je het raster verschuiven.</li>
+    <li>Optioneel leg je per tuindeel een foto als achtergrond onder het raster, als referentie.</li>
     <li>Het <b>maandwiel</b> laat zien wat er in een maand bloeit en wat er gesnoeid moet worden. Tik een maand aan om te filteren.</li>
+    <li>Had je al een tuin met een voortuin en achtertuin in vakken van 2 &times; 2 m? Die zijn de tuindelen Voortuin en Achtertuin geworden. Elk oud vak is een plantvak met een nummer, en je planten staan nog op dezelfde plek.</li>
   </ul>
 
   <h2 id="planten">Planten: de lijst</h2>
@@ -94,7 +100,7 @@
   <p>Het plantvenster heeft drie tabbladen:</p>
   <ul>
     <li><b>Plant</b> &ndash; naam, Latijnse naam, variëteit of kleur, soort, plantdatum en een foto. Hier staan ook de knoppen om de plant te <a href="#herkennen">herkennen of op te zoeken</a>.</li>
-    <li><b>Locatie</b> &ndash; voortuin of achtertuin en het plantvak, dat je op het kaartje aanwijst, plus een notitie over de plek.</li>
+    <li><b>Locatie</b> &ndash; het tuindeel en het plantvak, dat je op het kaartje aanwijst, plus een notitie over de plek.</li>
     <li><b>Verzorging</b> &ndash; snoeien, bemesten, bloei en groeiplek (grondsoort en zon). Maanden kies je met de knopjes.</li>
   </ul>
 

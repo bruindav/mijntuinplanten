@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-30 -->
+<!-- fix-31 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -175,6 +175,58 @@
     background:var(--moss);color:var(--paper);padding:6px 12px;border-radius:999px;
     font-size:0.82rem;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.3);
   }
+  /* Tuindelen op een raster van 50 x 50 cm (fix-31) */
+  .zone-tabs{overflow-x:auto;scrollbar-width:none;}
+  .zone-tab{flex:1 0 auto;white-space:nowrap;}
+  .grid-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;}
+  .grid-tools button{padding:6px 11px;font-size:0.78rem;}
+  .grid-tools .spacer{flex:1;}
+  .grid-tools .zoom-btn{min-width:36px;padding:6px 0;font-size:1rem;line-height:1;}
+  #mapWrap{overflow:auto;max-height:72vh;overscroll-behavior:contain;}
+  #vakStage{position:relative;}
+  #mapImg{width:100%;height:100%;object-fit:fill;}
+  #vakGrid{position:absolute;inset:0;display:block;--cs:20px;
+    background-color:rgba(250,247,240,0.35);
+    background-image:
+      linear-gradient(to right, rgba(92,68,51,0.20) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(92,68,51,0.20) 1px, transparent 1px),
+      linear-gradient(to right, rgba(92,68,51,0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(92,68,51,0.08) 1px, transparent 1px);
+    background-size:calc(var(--cs) * 2) calc(var(--cs) * 2), calc(var(--cs) * 2) calc(var(--cs) * 2), var(--cs) var(--cs), var(--cs) var(--cs);
+  }
+  #vakGrid .vak{position:absolute;box-sizing:border-box;border:1.5px solid var(--leaf);border-radius:6px;
+    background:rgba(214,226,208,0.94);padding:3px 5px;gap:1px;}
+  #vakGrid .vak.empty{background:rgba(255,255,255,0.82);border-style:dashed;}
+  #vakGrid .vak.compact{padding:0;align-items:center;justify-content:center;}
+  #vakGrid .vak.compact .vak-count{min-width:16px;height:16px;font-size:0.6rem;padding:0 3px;}
+  #vakGrid .vak-count.lit{background:var(--ochre);color:var(--ink);}
+  #vakGrid .vak-label{font-size:0.66rem;line-height:1;}
+  #vakGrid .vak.empty .vak-label{position:absolute;top:3px;left:4px;}
+  #vakGrid .vak.compact .vak-label{position:static;}
+  .vak-plus{margin:auto;font-size:1.3rem;line-height:1;color:var(--leaf);font-weight:600;}
+  #vakGrid .vak.compact .vak-plus{display:none;}
+  #vakGrid.editing{cursor:crosshair;}
+  #vakGrid.editing .vak{background:rgba(201,154,46,0.20);border:2px solid var(--ochre);border-style:solid;align-items:center;justify-content:center;padding:0;}
+  #vakGrid.editing .vak .vak-label{position:static;font-size:0.72rem;color:var(--ink);}
+  #vakGrid.editing .vak.selected{background:rgba(201,154,46,0.55);box-shadow:0 0 0 2px var(--ink);}
+  #drawPreview{position:absolute;display:none;pointer-events:none;border:2px dashed var(--ochre);background:rgba(201,154,46,0.28);border-radius:4px;}
+  #editBar{display:none;margin:8px 0 0;padding:9px 11px;border:1px solid var(--ochre);background:#FBF5E6;border-radius:10px;font-size:0.8rem;line-height:1.45;}
+  #editBar .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;}
+  #editBar .acts button{padding:5px 11px;font-size:0.76rem;}
+  #vakPickerWrap{overflow:auto;max-height:280px;border:1px solid var(--line);border-radius:8px;background:var(--paper-dim);}
+  #vakPicker{position:relative;display:block;border:none;border-radius:0;overflow:visible;--cs:12px;
+    background-image:linear-gradient(to right, rgba(92,68,51,0.13) 1px, transparent 1px), linear-gradient(to bottom, rgba(92,68,51,0.13) 1px, transparent 1px);
+    background-size:calc(var(--cs) * 2) calc(var(--cs) * 2);}
+  #vakPicker .pick{position:absolute;box-sizing:border-box;border:1.5px solid var(--leaf);border-radius:4px;padding:0;font-size:0.68rem;background:white;}
+  #vakPicker .pick.has-plants{background:#E3ECDF;}
+  #vakPicker .pick.selected{background:var(--moss);border-color:var(--moss);}
+  .part-row{border:1px solid var(--line);border-radius:10px;padding:10px 10px 8px;margin-bottom:8px;background:#fff;}
+  .part-row .field{margin-bottom:6px;}
+  .part-meta{font-size:0.72rem;color:#8a8a78;}
+  .part-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .part-actions button{padding:5px 10px;font-size:0.76rem;}
+  .part-del{margin-top:8px;padding:9px;background:#FBF5E6;border:1px solid var(--ochre);border-radius:8px;font-size:0.78rem;}
+  .part-del select{width:100%;margin:6px 0;padding:6px;border:1px solid var(--line);border-radius:6px;font:inherit;}
   /* Bloei en snoei in de lijst (fix-11) */
   .row-status{display:flex;gap:6px;align-items:center;flex-shrink:0;}
   .st-ico{width:22px;height:22px;display:block;}
@@ -563,20 +615,27 @@
   <div class="layout">
     <section class="map-panel tab-panel" data-tab="tuin">
       <div class="map-toolbar">
-        <h2 class="display">Plantvakken</h2>
-        <span class="sub">Tik een vak aan om de planten te zien of er een toe te voegen. Sleep een plant naar een ander vak om hem te verplaatsen.</span>
+        <h2 class="display">Tuin</h2>
+        <span class="sub">Tik een plantvak aan om de planten te zien, of op + om er een plant in te zetten. Sleep een plant naar een ander vak om hem te verplaatsen.</span>
       </div>
-      <div class="zone-tabs">
-        <button class="zone-tab active" id="tabVoortuin" data-zone="voortuin">Voortuin</button>
-        <button class="zone-tab" id="tabAchtertuin" data-zone="achtertuin">Achtertuin</button>
+      <div class="zone-tabs" id="partTabs" role="tablist" aria-label="Tuindelen"></div>
+      <div class="grid-tools">
+        <button class="btn-outline" id="editGridBtn" type="button">Raster bewerken</button>
+        <button class="btn-outline" id="partsManageBtn" type="button">Tuindelen</button>
+        <span class="spacer"></span>
+        <button class="btn-outline zoom-btn" id="zoomOutBtn" type="button" aria-label="Uitzoomen" title="Uitzoomen">&minus;</button>
+        <button class="btn-outline zoom-btn" id="zoomInBtn" type="button" aria-label="Inzoomen" title="Inzoomen">+</button>
       </div>
 
-      <p class="map-note" id="dimInfo" style="margin:0 0 10px;"></p>
+      <p class="map-note" id="dimInfo" style="margin:0 0 8px;"></p>
 
       <div id="mapWrap">
-        <img id="mapImg" alt="">
-        <div id="vakGrid"></div>
+        <div id="vakStage">
+          <img id="mapImg" alt="">
+          <div id="vakGrid"></div>
+        </div>
       </div>
+      <div id="editBar" aria-live="polite"></div>
       <p class="map-note" id="noVakNote" style="display:none;"></p>
       <p style="font-size:0.72rem;color:#8a8a78;margin-top:6px;">
         Optioneel: <button class="btn-outline" id="uploadMapBtn" style="padding:4px 10px;font-size:0.72rem;">foto als achtergrond (referentie)</button>
@@ -701,15 +760,12 @@
     <div class="ptab-panel" data-ptab="locatie" id="blockPlek">
       <div>
         <div class="field">
-          <label>Tuin</label>
-          <select id="plantZone">
-            <option value="voortuin">Voortuin</option>
-            <option value="achtertuin">Achtertuin</option>
-          </select>
+          <label>Tuindeel</label>
+          <select id="plantZone"></select>
         </div>
         <div class="field">
           <label>Plantvak — wijs het vak aan</label>
-          <div id="vakPicker"></div>
+          <div id="vakPickerWrap"><div id="vakPicker"></div></div>
           <div class="pick-info" id="vakPickInfo"></div>
         </div>
         <div class="field"><label>Plek / notitie</label><input type="text" id="plantLocationNote" placeholder="bv. bij de schutting"></div>
@@ -847,16 +903,10 @@
   <div class="modal" id="settingsModal">
     <div class="close-row"><button id="closeSettingsModal">&times;</button></div>
     <h2 class="display">Instellingen</h2>
-    <div class="section-label" style="border-top:none;padding-top:0;margin-top:10px;">Afmetingen van de tuin</div>
-    <div class="field-row">
-      <div class="field"><label>Voortuin breedte (m)</label><input type="number" id="dimVoortuinW" min="0.5" step="0.1" inputmode="decimal"></div>
-      <div class="field"><label>Voortuin diepte (m)</label><input type="number" id="dimVoortuinD" min="0.5" step="0.1" inputmode="decimal"></div>
-    </div>
-    <div class="field-row">
-      <div class="field"><label>Achtertuin breedte (m)</label><input type="number" id="dimAchtertuinW" min="0.5" step="0.1" inputmode="decimal"></div>
-      <div class="field"><label>Achtertuin diepte (m)</label><input type="number" id="dimAchtertuinD" min="0.5" step="0.1" inputmode="decimal"></div>
-    </div>
-    <p style="font-size:0.74rem;color:#8a8a78;margin:-6px 0 0;">Elke tuin wordt verdeeld in plantvakken van 2 × 2 m.</p>
+    <div class="section-label" style="border-top:none;padding-top:0;margin-top:10px;">Tuindelen</div>
+    <p style="font-size:0.76rem;color:#5b5b52;margin:0 0 8px;line-height:1.45;">Geef elk deel van je tuin een naam en een afmeting, bijvoorbeeld voortuin, border of moestuin. Elk tuindeel krijgt een raster van hokjes van 50 &times; 50 cm. De plantvakken teken je daarna op het tabblad Tuin met <b>Raster bewerken</b>.</p>
+    <div id="partsEditor"></div>
+    <button class="btn-outline" id="addPartBtn" type="button" style="width:100%;">+ Tuindeel toevoegen</button>
     <div class="section-label">Back-up</div>
     <div class="backup-row">
       <button class="btn-outline" id="exportBtn" type="button">Exporteren</button>
@@ -896,12 +946,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-30</footer>
+<footer class="app-version mono">versie fix-31</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-31: tuindelen met een eigen naam, elk op een raster van 50 x 50 cm waarop je plantvakken tekent
   // fix-29: helppagina en privacyverklaring met disclaimer, te openen vanaf het startscherm en uit Instellingen
   // fix-28: gebruik zonder account met opslag op het apparaat (IndexedDB); back-up exporteren en importeren
   // fix-27: demomodus met een fictieve tuin, los van Firebase (opslag in het geheugen)
@@ -953,7 +1004,19 @@
   const LOCAL = !DEMO && savedMode === "local";
   const MODE = DEMO ? "demo" : LOCAL ? "lokaal" : "cloud";
   const DEMO_DATA = {
-    garden: { dimVoortuinW: 6, dimVoortuinD: 4, dimAchtertuinW: 8, dimAchtertuinD: 12 },
+    // fix-31: three tuindelen on a grid of 50 cm; the vak ids are kept from the earlier demo.
+    garden: { parts: [
+      { id: "voortuin", name: "Voortuin", cols: 12, rows: 8, vakken: [
+        { id: "A1", n: 1, c: 0, r: 0, w: 4, h: 2 }, { id: "B1", n: 2, c: 4, r: 0, w: 4, h: 2 }, { id: "C1", n: 3, c: 8, r: 0, w: 4, h: 2 },
+        { id: "vleeg1", n: 4, c: 0, r: 2, w: 2, h: 2 }, { id: "B2", n: 5, c: 4, r: 4, w: 3, h: 2 },
+        { id: "A2", n: 6, c: 0, r: 5, w: 2, h: 3 }, { id: "C2", n: 7, c: 9, r: 5, w: 3, h: 3 } ] },
+      { id: "achtertuin", name: "Achtertuin", cols: 16, rows: 24, vakken: [
+        { id: "D1", n: 1, c: 12, r: 0, w: 4, h: 1 }, { id: "A1", n: 2, c: 1, r: 1, w: 3, h: 3 }, { id: "D2", n: 3, c: 12, r: 3, w: 3, h: 3 },
+        { id: "A3", n: 4, c: 0, r: 6, w: 1, h: 4 }, { id: "C3", n: 5, c: 8, r: 7, w: 2, h: 2 }, { id: "A4", n: 6, c: 0, r: 11, w: 1, h: 4 },
+        { id: "vleeg2", n: 7, c: 11, r: 12, w: 4, h: 4 }, { id: "B6", n: 8, c: 4, r: 20, w: 4, h: 2 } ] },
+      { id: "moestuin", name: "Moestuin achter de schuur", cols: 8, rows: 6, vakken: [
+        { id: "M1", n: 1, c: 0, r: 0, w: 8, h: 2 }, { id: "M2", n: 2, c: 0, r: 4, w: 8, h: 2 }, { id: "M3", n: 3, c: 6, r: 2, w: 2, h: 2 } ] },
+    ] },
     plants: [
       { id: "demo01", name: "Hortensia", latin: "Hydrangea arborescens", variety: "Annabelle, wit", category: "Struik", zone: "voortuin", vak: "A1", plantedDate: "2021-04-17",
         bloomStart: 5, bloomEnd: 8, pruneMonths: [2], fertilizeMonths: [3, 5], soil: "humusrijk, vochtig", sun: "Halfschaduw",
@@ -979,10 +1042,10 @@
       { id: "demo08", name: "Appelboom", latin: "Malus domestica", variety: "Elstar", category: "Voedselplant", zone: "achtertuin", vak: "D2", lockPruning: true,
         bloomStart: 3, bloomEnd: 4, pruneMonths: [10, 1], fertilizeMonths: [2], soil: "voedzaam, Klei", sun: "Volle zon",
         pruningAdvice: "Eigen advies: wintersnoei in november of februari; waterloten en naar binnen groeiende takken weg, kroon open houden.", fertilizing: "In maart compost en wat fruitmest rond de stam." },
-      { id: "demo09", name: "Tomaat", latin: "Solanum lycopersicum", variety: "Moneymaker", category: "Voedselplant", zone: "achtertuin", vak: "C5",
+      { id: "demo09", name: "Tomaat", latin: "Solanum lycopersicum", variety: "Moneymaker", category: "Voedselplant", zone: "moestuin", vak: "M1",
         bloomStart: 5, bloomEnd: 8, pruneMonths: [5, 6, 7], fertilizeMonths: [5, 6, 7], soil: "voedzaam, humusrijk", sun: "Volle zon",
         pruningAdvice: "Elke week de dieven tussen stengel en blad uitknijpen.", fertilizing: "Vanaf de eerste trosjes elke twee weken tomatenvoeding." },
-      { id: "demo10", name: "Courgette", latin: "Cucurbita pepo", variety: "groen", category: "Voedselplant", zone: "achtertuin", vak: "C6",
+      { id: "demo10", name: "Courgette", latin: "Cucurbita pepo", variety: "groen", category: "Voedselplant", zone: "moestuin", vak: "M2",
         bloomStart: 5, bloomEnd: 8, pruneMonths: [], fertilizeMonths: [5, 6], soil: "voedzaam, vochtig", sun: "Volle zon",
         pruningAdvice: "Snoeien is niet nodig; oude bladeren met meeldauw weghalen.", fertilizing: "In juni en juli elke twee weken vloeibare mest." },
       { id: "demo11", name: "Rozemarijn", latin: "Salvia rosmarinus", category: "Kruid", zone: "achtertuin", vak: "B6",
@@ -1096,10 +1159,10 @@
   const gardenDocRef = doc(db, "gardens", GARDEN_ID);
 
   const MONTHS = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
-  const VAK_M = 2; // plantvakken van 2 x 2 meter
-  const ZONE_ORDER = ["voortuin", "achtertuin"];
-  const ZONE_LABEL = { voortuin: "Voortuin", achtertuin: "Achtertuin" };
-  const ZONE_SHORT = { voortuin: "Voor", achtertuin: "Achter" };
+  const VAK_M = 2; // the garden map before fix-31 used vakken of 2 x 2 m; still needed to convert older gardens
+  const CELL_M = 0.5; // fix-31: elk tuindeel is een raster van hokjes van 50 x 50 cm
+  const MAX_M = 80;   // largest side of a tuindeel in metres
+  const LEGACY_LABEL = { voortuin: "Voortuin", achtertuin: "Achtertuin" };
   const CATEGORIES = ["Voedselplant", "Kruid", "Gras", "Sierplant", "Struik", "Boom", "Klimplant", "Bolgewas", "Overig"];
   const DEFAULT_DIMS = {
     voortuin:   { w: 5.5, d: 3   },
@@ -1109,18 +1172,28 @@
   let plants = [];
   let currentEditId = null;
   let selectedMonth = null; // 0-11 or null
-  let currentZone = "voortuin"; // "voortuin" | "achtertuin"
+  let currentPartId = null; // tuindeel shown on the Tuin tab
   let gardenData = {}; // last snapshot of the garden doc
-  let sortKey = "naam"; // "naam" | "vak" | "soort"
+  let partsCache = null; // tuindelen worked out from gardenData (and, for older gardens, the plants)
+  let sortKey = "naam"; // "naam" | "vak" | "soort" | "bloei" | "snoei"
   let sortDir = 1;      // 1 = oplopend, -1 = aflopend
-  let openVak = null;   // label of the vak shown in the vak modal
-  let pickedVak = "";   // vak chosen in the plant modal ("" = geen vak)
+  let openVak = null;   // { partId, vakId } shown in the vak modal
+  let pickedVak = "";   // id of the vak chosen in the plant modal ("" = geen vak)
+  let pickerPartId = null;
+  let gridEdit = false; // Raster bewerken
+  let editCorner = null, hoverCell = null; // first corner while drawing a vak
+  let editVakId = null; // vak selected while editing
+  let redrawing = false;
+  const zoomByPart = {};
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
-  // ---------- Afmetingen en vakken ----------
-  function zoneDims(zone) {
+  // ---------- Tuindelen en plantvakken (fix-31) ----------
+  // The garden document holds parts: [{ id, name, cols, rows, vakken: [{ id, n, c, r, w, h }] }],
+  // sizes and positions in hokjes of 50 cm. A plant keeps { zone: tuindeel id, vak: vak id }.
+  // A vak keeps its id when it is moved or resized; n is the number shown ("vak 3").
+  function legacyDims(zone) {
     const cap = zone === "voortuin" ? "Voortuin" : "Achtertuin";
     return {
       w: gardenData["dim" + cap + "W"] || DEFAULT_DIMS[zone].w,
@@ -1141,47 +1214,110 @@
   }
   const colLetter = (i) => String.fromCharCode(65 + i);
   const vakLabel = (c, r) => colLetter(c) + (r + 1);
-  function parseVak(label) {
-    const m = /^([A-Z])(\d+)$/.exec(label || "");
-    return m ? { c: m[1].charCodeAt(0) - 65, r: Number(m[2]) - 1 } : null;
-  }
-  function zoneGrid(zone) {
-    const { w, d } = zoneDims(zone);
-    return { w, d, cols: segments(w), rows: segments(d) };
-  }
-  function zoneVakLabels(zone) {
-    const { cols, rows } = zoneGrid(zone);
-    const out = [];
-    for (let c = 0; c < cols.length; c++) for (let r = 0; r < rows.length; r++) out.push(vakLabel(c, r));
+  const toCells = (m) => clamp(Math.round(m / CELL_M), 1, Math.round(MAX_M / CELL_M));
+  function cellBounds(segs, cells) {
+    const out = [0];
+    let cum = 0;
+    segs.forEach((piece, i) => {
+      cum += piece;
+      out.push(i === segs.length - 1 ? cells : clamp(Math.round(cum / CELL_M), out[i] + 1, cells));
+    });
     return out;
   }
-  const plantZone = (p) => p.zone === "voortuin" ? "voortuin" : "achtertuin";
-  // The vak of a plant. Older plants only have a position on the old map; their vak follows from that.
-  function plantVak(p) {
+  // Gardens from before fix-31 had a voortuin and an achtertuin cut into vakken of 2 x 2 m. They become two
+  // tuindelen and every old vak becomes a plantvak with the same id (A1, B3 ...), so every plant stays where it was.
+  // Nothing is written until the tuindelen are changed for the first time.
+  function legacyParts() {
+    return ["voortuin", "achtertuin"].map(zone => {
+      const { w, d } = legacyDims(zone);
+      const cols = toCells(w), rows = toCells(d);
+      const sx = segments(w), sy = segments(d);
+      const cb = cellBounds(sx, cols), rb = cellBounds(sy, rows);
+      const vakken = [];
+      let n = 0;
+      for (let r = 0; r < sy.length; r++) for (let c = 0; c < sx.length; c++) {
+        if (cb[c + 1] > cb[c] && rb[r + 1] > rb[r]) vakken.push({ id: vakLabel(c, r), n: ++n, c: cb[c], r: rb[r], w: cb[c + 1] - cb[c], h: rb[r + 1] - rb[r] });
+      }
+      return { id: zone, name: LEGACY_LABEL[zone], cols, rows, vakken };
+    });
+  }
+  function getParts() {
+    if (partsCache) return partsCache;
+    if (Array.isArray(gardenData.parts) && gardenData.parts.length) {
+      partsCache = gardenData.parts.map(t => ({ ...t, vakken: Array.isArray(t.vakken) ? t.vakken : [] }));
+    } else {
+      const legacy = ["dimVoortuinW", "dimVoortuinD", "dimAchtertuinW", "dimAchtertuinD"].some(k => gardenData[k])
+        || plants.some(p => p.zone === "voortuin" || p.zone === "achtertuin");
+      partsCache = legacy ? legacyParts() : [{ id: "tuin", name: "Mijn tuin", cols: 20, rows: 12, vakken: [] }];
+    }
+    return partsCache;
+  }
+  const cloneParts = () => JSON.parse(JSON.stringify(getParts()));
+  const partById = (id) => getParts().find(t => t.id === id);
+  function currentPart() {
+    const parts = getParts();
+    return parts.find(t => t.id === currentPartId) || parts[0];
+  }
+  // Tuindeel of a plant. Plants from before fix-31 without a known zone belonged to the achtertuin.
+  function plantPart(p) {
+    const parts = getParts();
+    return parts.find(t => t.id === p.zone)
+      || (p.zone !== "voortuin" && parts.find(t => t.id === "achtertuin"))
+      || parts[0];
+  }
+  // The vak id of a plant. Very old plants only have a position on the first garden map; their vak follows from that.
+  function plantVakId(p) {
     if (p.vak != null) return p.vak;
     if (p.x == null || p.y == null) return "";
-    const { w, d, cols, rows } = zoneGrid(plantZone(p));
+    const { w, d } = legacyDims(p.zone === "voortuin" ? "voortuin" : "achtertuin");
+    const cols = segments(w), rows = segments(d);
     const c = clamp(Math.floor((p.x / 100) * w / VAK_M), 0, cols.length - 1);
     const r = clamp(Math.floor((p.y / 100) * d / VAK_M), 0, rows.length - 1);
     return vakLabel(c, r);
   }
-  const fmtM = (v) => String(v).replace(".", ",");
-
-  function applyDims() {
-    const { w, d, cols, rows } = zoneGrid(currentZone);
-    $("dimInfo").textContent = `${ZONE_LABEL[currentZone]} ${fmtM(w)} \u00d7 ${fmtM(d)} m: ${cols.length} vakken breed (A\u2013${colLetter(cols.length - 1)}) en ${rows.length} diep (1\u2013${rows.length}). Afmetingen wijzig je bij Instellingen.`;
+  function plantVakObj(p) {
+    const id = plantVakId(p);
+    return id ? plantPart(p).vakken.find(v => v.id === id) || null : null;
+  }
+  const fmtM = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+  const vakSize = (v) => `${fmtM(v.w * CELL_M)} × ${fmtM(v.h * CELL_M)} m`;
+  const overlaps = (a, b) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
+  // All tuindelen are one field of the garden document and are always saved together.
+  async function saveParts(parts) {
+    await setDoc(gardenDocRef, { parts: JSON.parse(JSON.stringify(parts)) }, { merge: true });
+  }
+  function mapImageOf(id) {
+    return gardenData["mapImage_" + id]
+      || (id === "voortuin" ? gardenData.mapImageVoortuin : id === "achtertuin" ? gardenData.mapImageAchtertuin : "")
+      || "";
   }
 
-  document.querySelectorAll(".zone-tab").forEach(btn => {
-    btn.onclick = () => {
-      currentZone = btn.dataset.zone;
-      document.querySelectorAll(".zone-tab").forEach(b => b.classList.toggle("active", b === btn));
-      applyDims();
-      renderMapImage();
-      renderGrid();
-    };
-  });
-
+  function renderPartTabs() {
+    const box = $("partTabs");
+    const cur = currentPart();
+    currentPartId = cur.id;
+    box.innerHTML = "";
+    getParts().forEach(t => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "zone-tab" + (t.id === cur.id ? " active" : "");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", t.id === cur.id ? "true" : "false");
+      b.textContent = t.name || "Tuindeel";
+      b.onclick = () => { if (t.id === currentPartId) return; currentPartId = t.id; setGridEdit(false); renderTuin(); };
+      box.appendChild(b);
+    });
+  }
+  function applyDims() {
+    const t = currentPart();
+    const n = t.vakken.length;
+    $("dimInfo").textContent = `${t.name}: ${fmtM(t.cols * CELL_M)} × ${fmtM(t.rows * CELL_M)} m, ${n} plantvak${n === 1 ? "" : "ken"}. Elk hokje is 50 × 50 cm.`;
+  }
+  function renderTuin() {
+    renderPartTabs();
+    applyDims();
+    renderGrid();
+  }
   // ---------- Auth ----------
   $("signInBtn").onclick = () => signInWithPopup(auth, provider).catch(e => toast(e.message));
   $("signOutBtn").onclick = () => {
@@ -1253,34 +1389,112 @@
     setTimeout(() => t.classList.remove("show"), 2600);
   }
 
-  // ---------- Settings (Pl@ntNet key) ----------
-  $("settingsBtn").onclick = () => {
+  // ---------- Settings (Pl@ntNet key, tuindelen) ----------
+  function openSettings() {
     $("plantnetKeyInput").value = localStorage.getItem("plantnetApiKey") || "";
     $("geminiKeyInput").value = localStorage.getItem("geminiApiKey") || "";
-    ZONE_ORDER.forEach(zone => {
-      const cap = zone === "voortuin" ? "Voortuin" : "Achtertuin";
-      const { w, d } = zoneDims(zone);
-      $("dim" + cap + "W").value = w;
-      $("dim" + cap + "D").value = d;
-    });
+    draftParts = cloneParts().map(t => ({ ...t, _w: fmtNum(t.cols * CELL_M), _d: fmtNum(t.rows * CELL_M) }));
+    draftMoves = [];
+    renderPartsEditor();
     $("settingsModalBackdrop").classList.add("active");
+  }
+  $("settingsBtn").onclick = openSettings;
+  $("partsManageBtn").onclick = () => {
+    openSettings();
+    setTimeout(() => $("partsEditor").scrollIntoView({ block: "start" }), 50);
   };
   $("closeSettingsModal").onclick = () => $("settingsModalBackdrop").classList.remove("active");
-  $("saveSettingsBtn").onclick = async () => {
-    // Afmetingen: alleen opslaan wat geldig en gewijzigd is.
-    const dimPatch = {};
-    for (const zone of ZONE_ORDER) {
-      const cap = zone === "voortuin" ? "Voortuin" : "Achtertuin";
-      const w = parseFloat($("dim" + cap + "W").value), d = parseFloat($("dim" + cap + "D").value);
-      if (!(w > 0) || !(d > 0)) { toast(`Vul een geldige breedte en diepte in voor de ${zone}`); return; }
-      if (w > 52) { toast("De breedte kan maximaal 52 m zijn"); return; }
-      const cur = zoneDims(zone);
-      if (w !== cur.w) dimPatch["dim" + cap + "W"] = w;
-      if (d !== cur.d) dimPatch["dim" + cap + "D"] = d;
+
+  // Tuindelen beheren (fix-31). Changes are kept in a draft and saved with the Opslaan button.
+  let draftParts = [], draftMoves = [];
+  const fmtNum = (v) => String(Math.round(v * 100) / 100);
+  // Where a plant ends up after the tuindelen deleted in the draft (null = it stays where it is).
+  function movedTo(p) {
+    let id = plantPart(p).id, moved = false;
+    draftMoves.forEach(m => { if (m.from === id) { id = m.to; moved = true; } });
+    return moved ? id : null;
+  }
+  const draftPlantCount = (partId) => plants.filter(p => (movedTo(p) || plantPart(p).id) === partId).length;
+  function renderPartsEditor() {
+    const box = $("partsEditor");
+    box.innerHTML = "";
+    draftParts.forEach((t, i) => {
+      const count = draftPlantCount(t.id);
+      const row = document.createElement("div");
+      row.className = "part-row";
+      row.innerHTML = `
+        <div class="field"><label>Naam</label><input type="text" class="part-name" maxlength="40" value="${escapeHtml(t.name || "")}"></div>
+        <div class="field-row">
+          <div class="field"><label>Breedte (m)</label><input type="number" class="part-w" min="0.5" max="${MAX_M}" step="0.5" inputmode="decimal" value="${escapeHtml(t._w)}"></div>
+          <div class="field"><label>Diepte (m)</label><input type="number" class="part-d" min="0.5" max="${MAX_M}" step="0.5" inputmode="decimal" value="${escapeHtml(t._d)}"></div>
+        </div>
+        <div class="part-meta">${t.vakken.length} plantvak${t.vakken.length === 1 ? "" : "ken"} · ${count} plant${count === 1 ? "" : "en"}</div>
+        <div class="part-actions">
+          <button type="button" class="btn-outline" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Naar voren">↑</button>
+          <button type="button" class="btn-outline" data-act="down" ${i === draftParts.length - 1 ? "disabled" : ""} aria-label="Naar achteren">↓</button>
+          <button type="button" class="btn-danger" data-act="del">Verwijderen</button>
+        </div>`;
+      row.querySelector(".part-name").oninput = (e) => { t.name = e.target.value; };
+      row.querySelector(".part-w").oninput = (e) => { t._w = e.target.value; };
+      row.querySelector(".part-d").oninput = (e) => { t._d = e.target.value; };
+      row.querySelector('[data-act="up"]').onclick = () => { draftParts.splice(i - 1, 0, draftParts.splice(i, 1)[0]); renderPartsEditor(); };
+      row.querySelector('[data-act="down"]').onclick = () => { draftParts.splice(i + 1, 0, draftParts.splice(i, 1)[0]); renderPartsEditor(); };
+      row.querySelector('[data-act="del"]').onclick = () => {
+        if (draftParts.length === 1) { toast("Er moet minstens één tuindeel blijven"); return; }
+        if (!count) { draftParts.splice(i, 1); renderPartsEditor(); return; }
+        if (row.querySelector(".part-del")) return;
+        // Plants are never lost: they move to another tuindeel, without a vak.
+        const del = document.createElement("div");
+        del.className = "part-del";
+        del.innerHTML = `In <b>${escapeHtml(t.name || "dit tuindeel")}</b> staan ${count} plant${count === 1 ? "" : "en"}. Verplaats ${count === 1 ? "die" : "ze"} naar:
+          <select>${draftParts.filter(x => x !== t).map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name || "Tuindeel")}</option>`).join("")}</select>
+          De planten komen daar zonder vak te staan; je zet ze daarna in een vak.
+          <div class="part-actions"><button type="button" class="btn-danger" data-act="ok">Verwijderen en verplaatsen</button><button type="button" class="btn-outline" data-act="cancel">Annuleren</button></div>`;
+        del.querySelector('[data-act="cancel"]').onclick = () => del.remove();
+        del.querySelector('[data-act="ok"]').onclick = () => {
+          draftMoves.push({ from: t.id, to: del.querySelector("select").value });
+          draftParts.splice(draftParts.indexOf(t), 1);
+          renderPartsEditor();
+        };
+        row.appendChild(del);
+      };
+      box.appendChild(row);
+    });
+    $("addPartBtn").disabled = draftParts.length >= 30;
+  }
+  $("addPartBtn").onclick = () => {
+    draftParts.push({ id: "t" + Date.now().toString(36), name: "Nieuw tuindeel", cols: 20, rows: 12, vakken: [], _w: "10", _d: "6" });
+    renderPartsEditor();
+    const names = $("partsEditor").querySelectorAll(".part-name");
+    const last = names[names.length - 1];
+    last.focus(); last.select();
+  };
+  // Check the draft and turn it into tuindelen to save; returns null after showing what is wrong.
+  function partsFromDraft() {
+    const out = [];
+    for (const t of draftParts) {
+      const name = (t.name || "").trim();
+      if (!name) { toast("Geef elk tuindeel een naam"); return null; }
+      const w = parseFloat(String(t._w).replace(",", ".")), d = parseFloat(String(t._d).replace(",", "."));
+      if (!(w >= CELL_M) || !(d >= CELL_M) || w > MAX_M || d > MAX_M) { toast(`Vul voor ${name} een breedte en diepte in van 0,5 tot ${MAX_M} m`); return null; }
+      const cols = toCells(w), rows = toCells(d);
+      const outside = t.vakken.find(v => v.c + v.w > cols || v.r + v.h > rows);
+      if (outside) { toast(`${name} wordt te klein voor vak ${outside.n}. Maak dat vak eerst kleiner of verwijder het.`); return null; }
+      out.push({ id: t.id, name, cols, rows, vakken: t.vakken });
     }
-    if (Object.keys(dimPatch).length) {
-      try { await setDoc(gardenDocRef, dimPatch, { merge: true }); }
-      catch (err) { toast("Afmetingen opslaan mislukt: " + err.message); return; }
+    return out;
+  }
+  $("saveSettingsBtn").onclick = async () => {
+    const parts = partsFromDraft();
+    if (!parts) return;
+    if (draftMoves.length || JSON.stringify(parts) !== JSON.stringify(getParts())) {
+      try {
+        // Move the plants of deleted tuindelen first, so no plant ever points at a tuindeel that is gone.
+        const moves = plants.map(p => [p, movedTo(p)]).filter(([, to]) => to);
+        for (const [p, to] of moves) await updateDoc(doc(plantsCol, p.id), { zone: to, vak: "" });
+        await saveParts(parts);
+        if (moves.length) toast(`${moves.length} plant${moves.length === 1 ? "" : "en"} verplaatst`);
+      } catch (err) { toast("Tuindelen opslaan mislukt: " + err.message); return; }
     }
     localStorage.setItem("plantnetApiKey", $("plantnetKeyInput").value.trim());
     localStorage.setItem("geminiApiKey", $("geminiKeyInput").value.trim());
@@ -1289,55 +1503,69 @@
     toast("Instellingen opgeslagen");
   };
 
-  // ---------- Achtergrondfoto ----------
+  // ---------- Achtergrondfoto (per tuindeel) ----------
   $("uploadMapBtn").onclick = () => $("mapFileInput").click();
   $("mapFileInput").onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    const t = currentPart();
     const dataUrl = await fileToDataURL(file, 1600);
-    const field = currentZone === "voortuin" ? "mapImageVoortuin" : "mapImageAchtertuin";
-    await setDoc(gardenDocRef, { [field]: dataUrl }, { merge: true });
-    toast("Achtergrondfoto (" + currentZone + ") opgeslagen");
+    await setDoc(gardenDocRef, { ["mapImage_" + t.id]: dataUrl }, { merge: true });
+    toast("Achtergrondfoto voor " + t.name + " opgeslagen");
   };
 
   function listenGarden() {
     onSnapshot(gardenDocRef, snap => {
       gardenData = snap.data() || {};
-      applyDims();
-      renderMapImage();
-      renderGrid();
+      partsCache = null;
+      renderTuin();
       renderList();
     });
   }
 
-  function renderMapImage() {
-    const field = currentZone === "voortuin" ? "mapImageVoortuin" : "mapImageAchtertuin";
-    const img = $("mapImg");
-    if (gardenData[field]) { img.src = gardenData[field]; img.style.display = "block"; }
-    else { img.style.display = "none"; }
-  }
-
-  // ---------- Plantvakken ----------
-  function plantsInVak(zone, label) {
-    return plants.filter(p => plantZone(p) === zone && plantVak(p) === label)
+  // ---------- Raster met plantvakken (fix-31) ----------
+  function plantsInVak(partId, vakId) {
+    return plants.filter(p => plantPart(p).id === partId && plantVakId(p) === vakId)
       .sort((a, b) => (a.name || "").localeCompare(b.name || "", "nl"));
   }
-
+  // Size of a hokje in pixels: the whole width fits, never smaller than 10 px (then the grid scrolls).
+  function cellSize(t) {
+    const avail = ($("mapWrap").clientWidth || Math.min(window.innerWidth - 40, 760)) - 2;
+    const fit = Math.min(Math.floor(avail / t.cols), 64);
+    return clamp(Math.round(fit * (zoomByPart[t.id] || 1)), 10, 120);
+  }
   function renderGrid() {
+    const t = currentPart();
+    const cs = cellSize(t);
     const grid = $("vakGrid");
-    const { w, cols, rows } = zoneGrid(currentZone);
+    const stage = $("vakStage");
+    stage.style.width = t.cols * cs + "px";
+    stage.style.height = t.rows * cs + "px";
+    grid.style.setProperty("--cs", cs + "px");
+    grid.classList.toggle("editing", gridEdit);
     grid.innerHTML = "";
-    grid.style.gridTemplateColumns = cols.map(m => `minmax(0, ${m}fr)`).join(" ");
-    grid.style.gridTemplateRows = rows.map(m => `minmax(58px, calc(100cqw * ${m} / ${w}))`).join(" ");
-    for (let r = 0; r < rows.length; r++) {
-      for (let c = 0; c < cols.length; c++) {
-        const label = vakLabel(c, r);
-        const inVak = plantsInVak(currentZone, label);
-        const cell = document.createElement("button");
-        cell.className = "vak" + (inVak.length ? " has-plants" : "");
-        cell.dataset.vak = label;
-        cell.title = `Vak ${label} — ${fmtM(cols[c])} × ${fmtM(rows[r])} m`;
-        let html = `<span class="vak-head"><span class="vak-label mono">${label}</span>${inVak.length ? `<span class="vak-count">${inVak.length}</span>` : ""}</span>`;
+    const img = $("mapImg");
+    const src = mapImageOf(t.id);
+    if (src) { img.src = src; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+    t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
+      const inVak = plantsInVak(t.id, v.id);
+      const wpx = v.w * cs, hpx = v.h * cs;
+      const compact = wpx < 48 || hpx < 34;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "vak" + (inVak.length ? " has-plants" : " empty") + (compact ? " compact" : "") + (gridEdit && v.id === editVakId ? " selected" : "");
+      el.dataset.vak = v.id;
+      Object.assign(el.style, { left: v.c * cs + "px", top: v.r * cs + "px", width: wpx + "px", height: hpx + "px" });
+      el.title = `Vak ${v.n} — ${vakSize(v)}` + (inVak.length ? " — " + inVak.map(p => p.name || "Naamloos").join(", ") : " — leeg");
+      el.setAttribute("aria-label", el.title);
+      let html;
+      if (gridEdit) html = `<span class="vak-label mono">${v.n}</span>`;
+      else if (!inVak.length) html = `<span class="vak-label mono">${v.n}</span><span class="vak-plus" aria-hidden="true">+</span>`;
+      else if (compact) {
+        const lit = selectedMonth !== null && inVak.some(p => { const st = monthStatus(p); return st.blooming || st.pruning; });
+        html = `<span class="vak-count${lit ? " lit" : ""}">${inVak.length}</span>`;
+      } else {
+        html = `<span class="vak-head"><span class="vak-label mono">${v.n}</span>${inVak.length > 1 ? `<span class="vak-count">${inVak.length}</span>` : ""}</span>`;
         inVak.forEach(p => {
           const st = monthStatus(p);
           let cls = "vak-plant";
@@ -1345,20 +1573,154 @@
           const dots = (st.blooming ? '<i class="dot bloom"></i>' : "") + (st.pruning ? '<i class="dot prune"></i>' : "");
           html += `<span class="${cls}" data-id="${escapeHtml(p.id)}">${dots}${escapeHtml(p.name || "Naamloos")}${p.variety ? ` <small>${escapeHtml(p.variety)}</small>` : ""}</span>`;
         });
-        cell.innerHTML = html;
-        cell.onclick = () => { if (Date.now() >= suppressVakClickUntil) openVakModal(label); };
-        grid.appendChild(cell);
       }
-    }
-    // Plants of this zone that are not in one of the vakken shown.
-    const labels = new Set(zoneVakLabels(currentZone));
-    const loose = plants.filter(p => plantZone(p) === currentZone && !labels.has(plantVak(p))).length;
+      el.innerHTML = html;
+      el.onclick = (e) => {
+        if (gridEdit) { e.stopPropagation(); editTapVak(v, e); return; }
+        if (Date.now() < suppressVakClickUntil) return;
+        if (!inVak.length) openPlantModal(null, { zone: t.id, vak: v.id });
+        else openVakModal(t.id, v.id);
+      };
+      grid.appendChild(el);
+    });
+    const pv = document.createElement("div");
+    pv.id = "drawPreview";
+    grid.appendChild(pv);
+    updatePreview();
+    // Plants of this tuindeel that are not in one of its vakken.
+    const ids = new Set(t.vakken.map(v => v.id));
+    const loose = plants.filter(p => plantPart(p).id === t.id && !ids.has(plantVakId(p))).length;
     const note = $("noVakNote");
-    note.style.display = loose ? "block" : "none";
-    note.textContent = loose === 1
-      ? "1 plant in deze tuin heeft nog geen vak — zie de lijst."
-      : `${loose} planten in deze tuin hebben nog geen vak — zie de lijst.`;
+    let msg = "";
+    if (!t.vakken.length) msg = "Dit tuindeel heeft nog geen plantvakken. Tik op Raster bewerken en wijs twee hoeken aan om een plantvak te tekenen.";
+    if (loose) msg += (msg ? " " : "") + (loose === 1 ? "1 plant in dit tuindeel staat nog niet in een vak — zie de lijst." : `${loose} planten in dit tuindeel staan nog niet in een vak — zie de lijst.`);
+    note.style.display = msg ? "block" : "none";
+    note.textContent = msg;
+    renderEditBar();
     if (openVak && $("vakModalBackdrop").classList.contains("active")) fillVakModal();
+  }
+  $("zoomInBtn").onclick = () => { const t = currentPart(); zoomByPart[t.id] = clamp((zoomByPart[t.id] || 1) * 1.5, 0.5, 8); renderGrid(); };
+  $("zoomOutBtn").onclick = () => { const t = currentPart(); zoomByPart[t.id] = clamp((zoomByPart[t.id] || 1) / 1.5, 0.5, 8); renderGrid(); };
+  let resizeTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderGrid, 150); });
+
+  // Raster bewerken: tap two corners to draw a plantvak, tap a vak to change or delete it.
+  function setGridEdit(on) {
+    gridEdit = on;
+    editCorner = null; hoverCell = null; editVakId = null; redrawing = false;
+    $("editGridBtn").textContent = on ? "Klaar" : "Raster bewerken";
+    $("editGridBtn").className = on ? "btn-primary" : "btn-outline";
+    renderGrid();
+  }
+  $("editGridBtn").onclick = () => setGridEdit(!gridEdit);
+  function cellAt(e) {
+    const t = currentPart();
+    const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
+    const rect = $("vakGrid").getBoundingClientRect();
+    const c = Math.floor((e.clientX - rect.left) / cs), r = Math.floor((e.clientY - rect.top) / cs);
+    return c >= 0 && r >= 0 && c < t.cols && r < t.rows ? { c, r } : null;
+  }
+  $("vakGrid").addEventListener("click", (e) => {
+    if (!gridEdit || e.target.closest(".vak")) return;
+    const cell = cellAt(e);
+    if (cell) editTapCell(cell);
+  });
+  $("vakGrid").addEventListener("pointermove", (e) => {
+    if (!gridEdit || !editCorner || e.pointerType !== "mouse") return;
+    const cell = cellAt(e);
+    if (cell) { hoverCell = cell; updatePreview(); }
+  });
+  function cornerRect(a, b) {
+    return { c: Math.min(a.c, b.c), r: Math.min(a.r, b.r), w: Math.abs(a.c - b.c) + 1, h: Math.abs(a.r - b.r) + 1 };
+  }
+  function updatePreview() {
+    const pv = $("drawPreview");
+    if (!pv) return;
+    if (!gridEdit || !editCorner) { pv.style.display = "none"; return; }
+    const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
+    const r = cornerRect(editCorner, hoverCell || editCorner);
+    Object.assign(pv.style, { display: "block", left: r.c * cs + "px", top: r.r * cs + "px", width: r.w * cs + "px", height: r.h * cs + "px" });
+  }
+  function editTapCell(cell) {
+    if (!editCorner) {
+      editCorner = cell; hoverCell = cell;
+      if (!redrawing) editVakId = null;
+      renderGrid();
+      return;
+    }
+    const rect = cornerRect(editCorner, cell);
+    editCorner = null; hoverCell = null;
+    placeVak(rect);
+  }
+  function editTapVak(v, e) {
+    // While redrawing a vak its own hokjes can be used as corners.
+    if (redrawing && v.id === editVakId) { const cell = cellAt(e); if (cell) editTapCell(cell); return; }
+    if (editCorner) { toast(`Hier ligt vak ${v.n} al. Kies een vrij hokje als hoek.`); return; }
+    editVakId = v.id === editVakId ? null : v.id;
+    redrawing = false;
+    renderGrid();
+  }
+  async function placeVak(rect) {
+    const parts = cloneParts();
+    const t = parts.find(x => x.id === currentPart().id);
+    const keep = redrawing ? editVakId : null;
+    const other = t.vakken.find(v => v.id !== keep && overlaps(v, rect));
+    if (other) { toast(`Dat overlapt met vak ${other.n}. Kies andere hoeken.`); renderGrid(); return; }
+    let msg;
+    if (keep) {
+      const v = t.vakken.find(x => x.id === keep);
+      Object.assign(v, rect);
+      msg = `Vak ${v.n} is nu ${vakSize(v)}`;
+    } else {
+      const n = t.vakken.reduce((m, v) => Math.max(m, v.n), 0) + 1;
+      const v = { id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n, ...rect };
+      t.vakken.push(v);
+      editVakId = v.id;
+      msg = `Vak ${n} getekend (${vakSize(v)})`;
+    }
+    redrawing = false;
+    try { await saveParts(parts); toast(msg); }
+    catch (err) { toast("Opslaan mislukt: " + err.message); renderGrid(); }
+  }
+  async function deleteVak(vakId) {
+    const t0 = currentPart();
+    const v0 = t0.vakken.find(v => v.id === vakId);
+    if (!v0) return;
+    const n = plantsInVak(t0.id, vakId).length;
+    if (n) { toast(`In vak ${v0.n} ${n === 1 ? "staat een plant" : "staan " + n + " planten"}. Zet ${n === 1 ? "die" : "ze"} eerst in een ander vak.`); return; }
+    const parts = cloneParts();
+    const t = parts.find(x => x.id === t0.id);
+    t.vakken = t.vakken.filter(v => v.id !== vakId);
+    editVakId = null; redrawing = false;
+    try { await saveParts(parts); toast(`Vak ${v0.n} verwijderd`); }
+    catch (err) { toast("Verwijderen mislukt: " + err.message); }
+  }
+  function renderEditBar() {
+    const bar = $("editBar");
+    if (!gridEdit) { bar.style.display = "none"; bar.innerHTML = ""; return; }
+    bar.style.display = "block";
+    const t = currentPart();
+    const v = t.vakken.find(x => x.id === editVakId);
+    if (editCorner) {
+      bar.innerHTML = `${redrawing && v ? `Nieuwe plek voor vak ${v.n}: ` : ""}tik nu de <b>tweede hoek</b> aan. Tik hetzelfde hokje nog eens voor een vak van één hokje.
+        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button></div>`;
+    } else if (redrawing && v) {
+      bar.innerHTML = `Teken vak ${v.n} opnieuw: tik de <b>eerste hoek</b> aan. De planten blijven in het vak.
+        <div class="acts"><button type="button" class="btn-outline" data-act="cancel">Annuleren</button></div>`;
+    } else if (v) {
+      const n = plantsInVak(t.id, v.id).length;
+      bar.innerHTML = `<b>Vak ${v.n}</b> · ${vakSize(v)} · ${n} plant${n === 1 ? "" : "en"}
+        <div class="acts"><button type="button" class="btn-outline" data-act="redraw">Opnieuw tekenen</button><button type="button" class="btn-danger" data-act="delete">Verwijderen</button><button type="button" class="btn-outline" data-act="cancel">Sluiten</button></div>`;
+    } else {
+      bar.innerHTML = "Tik twee hokjes aan als hoeken om een <b>plantvak</b> te tekenen. Tik een vak aan om het te verplaatsen, groter of kleiner te maken of te verwijderen. Klaar? Tik op <b>Klaar</b>.";
+    }
+    bar.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+      const act = b.dataset.act;
+      if (act === "cancel") { editCorner = null; hoverCell = null; if (redrawing) redrawing = false; else editVakId = null; }
+      if (act === "redraw") { redrawing = true; editCorner = null; }
+      if (act === "delete") { deleteVak(editVakId); return; }
+      renderGrid();
+    });
   }
 
   // Drag a plant name to another vak. Works with mouse and finger; the page scrolls along near the edges.
@@ -1412,10 +1774,12 @@
       const dest = target ? target.dataset.vak : null;
       if (target) target.classList.remove("drop-target");
       if (ev.type === "pointercancel" || !dest) return;
-      if (dest === plantVak(plant) && plantZone(plant) === currentZone) return;
+      const part = currentPart();
+      if (dest === plantVakId(plant) && plantPart(plant).id === part.id) return;
+      const destVak = part.vakken.find(v => v.id === dest);
       try {
-        await updateDoc(doc(plantsCol, plant.id), { zone: currentZone, vak: dest });
-        toast(`${plant.name || "Plant"} verplaatst naar vak ${dest}`);
+        await updateDoc(doc(plantsCol, plant.id), { zone: part.id, vak: dest });
+        toast(`${plant.name || "Plant"} verplaatst naar vak ${destVak ? destVak.n : ""}`);
       } catch (err) { toast("Verplaatsen mislukt: " + err.message); }
     };
     chip.addEventListener("pointermove", move);
@@ -1424,20 +1788,19 @@
   });
 
   function fillVakModal() {
-    const label = openVak;
-    const { cols, rows } = zoneGrid(currentZone);
-    const pos = parseVak(label);
-    $("vakModalTitle").textContent = `Vak ${label}`;
-    const size = pos && cols[pos.c] && rows[pos.r] ? ` · ${fmtM(cols[pos.c])} × ${fmtM(rows[pos.r])} m` : "";
-    $("vakModalSub").textContent = ZONE_LABEL[currentZone] + size;
+    const t = partById(openVak.partId);
+    const v = t && t.vakken.find(x => x.id === openVak.vakId);
+    if (!v) { closeVakModal(); return; }
+    $("vakModalTitle").textContent = `Vak ${v.n}`;
+    $("vakModalSub").textContent = `${t.name} · ${vakSize(v)}`;
     const listEl = $("vakPlantList");
     listEl.innerHTML = "";
-    const inVak = plantsInVak(currentZone, label);
+    const inVak = plantsInVak(t.id, v.id);
     $("vakEmpty").style.display = inVak.length ? "none" : "block";
     inVak.forEach(p => listEl.appendChild(plantRow(p, () => { closeVakModal(); openPlantModal(p); })));
   }
-  function openVakModal(label) {
-    openVak = label;
+  function openVakModal(partId, vakId) {
+    openVak = { partId, vakId };
     fillVakModal();
     $("vakModalBackdrop").classList.add("active");
   }
@@ -1447,7 +1810,7 @@
   }
   $("closeVakModal").onclick = closeVakModal;
   $("vakAddBtn").onclick = () => {
-    const preset = { zone: currentZone, vak: openVak };
+    const preset = { zone: openVak.partId, vak: openVak.vakId };
     closeVakModal();
     openPlantModal(null, preset);
   };
@@ -1494,33 +1857,44 @@
   catSel.appendChild(new Option("— onbekend —", ""));
   CATEGORIES.forEach(c => catSel.appendChild(new Option(c, c)));
 
-  // Small map of the chosen garden in the plant modal: tap a vak to choose it, tap again to clear.
-  function renderVakPicker(zone, selected) {
+  // Small map of the chosen tuindeel in the plant modal: tap a vak to choose it, tap again to clear.
+  function fillPartSelect(selectedId) {
+    const sel = $("plantZone");
+    sel.innerHTML = "";
+    getParts().forEach(t => sel.appendChild(new Option(t.name || "Tuindeel", t.id)));
+    sel.value = selectedId;
+  }
+  function renderVakPicker(partId, selected) {
+    const t = partById(partId) || currentPart();
+    pickerPartId = t.id;
     pickedVak = selected || "";
     const picker = $("vakPicker");
-    const { cols, rows } = zoneGrid(zone);
+    const avail = Math.max(220, ($("vakPickerWrap").clientWidth || Math.min(window.innerWidth - 60, 520)) - 4);
+    const cs = clamp(Math.floor(avail / t.cols), 6, 30);
+    picker.style.width = t.cols * cs + "px";
+    picker.style.height = t.rows * cs + "px";
+    picker.style.setProperty("--cs", cs + "px");
     picker.innerHTML = "";
-    picker.style.gridTemplateColumns = cols.map(m => `minmax(0, ${m}fr)`).join(" ");
-    picker.style.gridTemplateRows = rows.map(m => `${Math.max(30, Math.round(42 * m / VAK_M))}px`).join(" ");
-    for (let r = 0; r < rows.length; r++) {
-      for (let c = 0; c < cols.length; c++) {
-        const label = vakLabel(c, r);
-        const n = plants.filter(p => p.id !== currentEditId && plantZone(p) === zone && plantVak(p) === label).length;
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "pick" + (n ? " has-plants" : "") + (label === pickedVak ? " selected" : "");
-        b.dataset.vak = label;
-        b.setAttribute("aria-pressed", label === pickedVak ? "true" : "false");
-        b.innerHTML = `<span>${label}</span>${n ? `<span class="n">${n}</span>` : ""}`;
-        b.onclick = () => renderVakPicker(zone, label === pickedVak ? "" : label);
-        picker.appendChild(b);
-      }
-    }
-    const known = zoneVakLabels(zone).includes(pickedVak);
-    $("vakPickInfo").textContent = !pickedVak ? "Nog geen vak gekozen."
-      : known ? `Gekozen: vak ${pickedVak} in de ${zone}. Tik er nog eens op om de keuze te wissen.`
-      : `Staat nu in vak ${pickedVak}, dat niet meer op het kaartje staat. Wijs een nieuw vak aan.`;
-    $("plekSummary").textContent = ZONE_LABEL[zone] + " \u00b7 " + (pickedVak ? "vak " + pickedVak : "geen vak");
+    t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
+      const n = plants.filter(p => p.id !== currentEditId && plantPart(p).id === t.id && plantVakId(p) === v.id).length;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pick" + (n ? " has-plants" : "") + (v.id === pickedVak ? " selected" : "");
+      b.dataset.vak = v.id;
+      Object.assign(b.style, { left: v.c * cs + "px", top: v.r * cs + "px", width: v.w * cs + "px", height: v.h * cs + "px" });
+      b.title = `Vak ${v.n} — ${vakSize(v)}${n ? ` — ${n} plant${n === 1 ? "" : "en"}` : ""}`;
+      b.setAttribute("aria-label", b.title);
+      b.setAttribute("aria-pressed", v.id === pickedVak ? "true" : "false");
+      b.textContent = (v.w * cs >= 14 && v.h * cs >= 12) ? v.n : "";
+      b.onclick = () => renderVakPicker(t.id, v.id === pickedVak ? "" : v.id);
+      picker.appendChild(b);
+    });
+    const v = t.vakken.find(x => x.id === pickedVak);
+    $("vakPickInfo").textContent = !t.vakken.length ? "Dit tuindeel heeft nog geen plantvakken. Teken ze op het tabblad Tuin met Raster bewerken."
+      : !pickedVak ? "Nog geen vak gekozen. Tik een vak aan."
+      : v ? `Gekozen: vak ${v.n} in ${t.name} (${vakSize(v)}). Tik er nog eens op om de keuze te wissen.`
+      : "Deze plant staat in een vak dat niet meer bestaat. Wijs een nieuw vak aan.";
+    $("plekSummary").textContent = t.name + " · " + (v ? "vak " + v.n : "geen vak");
   }
   // Short line shown next to the Verzorging title, so the block is useful when closed.
   function renderMonthChips() {
@@ -1595,24 +1969,24 @@
   });
   $("plantZone").onchange = () => renderVakPicker($("plantZone").value, "");
 
-  applyDims();
-  renderGrid();
+  renderTuin();
 
   // ---------- Plants: Firestore live sync ----------
   function listenPlants() {
     onSnapshot(plantsCol, snap => {
       plants = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      partsCache = null; // older gardens: the tuindelen follow from the plants as well
       updateBackupBanner();
       renderList();
-      renderGrid();
+      renderTuin();
       renderCalendar();
     });
   }
 
   // ---------- Plantenlijst: zoeken en sorteren ----------
   function vakSortParts(p) {
-    const pos = parseVak(plantVak(p));
-    return [ZONE_ORDER.indexOf(plantZone(p)), pos ? 0 : 1, pos ? pos.c : 0, pos ? pos.r : 0];
+    const t = plantPart(p), v = plantVakObj(p);
+    return [getParts().findIndex(x => x.id === t.id), v ? 0 : 1, v ? v.n : 0];
   }
   function compareBy(key) {
     const byName = (a, b) => (a.name || "").localeCompare(b.name || "", "nl", { sensitivity: "base" })
@@ -1635,16 +2009,18 @@
     return byName;
   }
   function groupTitle(p) {
-    if (sortKey === "vak") return `${ZONE_LABEL[plantZone(p)]} · ${plantVak(p) ? "vak " + plantVak(p) : "geen vak"}`;
+    if (sortKey === "vak") { const v = plantVakObj(p); return `${plantPart(p).name} · ${v ? "vak " + v.n : "geen vak"}`; }
     if (sortKey === "soort") return p.category || "Geen soort";
     if (sortKey === "bloei") return (monthStatus(p, sortMonth()).blooming ? "Bloeit in " : "Bloeit niet in ") + MONTHS[sortMonth()];
     if (sortKey === "snoei") return (monthStatus(p, sortMonth()).pruning ? "Snoeien in " : "Niet snoeien in ") + MONTHS[sortMonth()];
     return null;
   }
   function vakBadge(p) {
-    const v = plantVak(p);
-    return v ? `<span class="badge in-vak">${ZONE_SHORT[plantZone(p)]} ${escapeHtml(v)}</span>`
-             : `<span class="badge none">${ZONE_SHORT[plantZone(p)]} · geen vak</span>`;
+    const v = plantVakObj(p);
+    let nm = plantPart(p).name || "";
+    if (nm.length > 16) nm = nm.slice(0, 15) + "…";
+    return v ? `<span class="badge in-vak">${escapeHtml(nm)} · vak ${v.n}</span>`
+             : `<span class="badge none">${escapeHtml(nm)} · geen vak</span>`;
   }
   // Same colours as the dots on the map: pink flower = blooms, blue shears = prune.
   const ICON_BLOOM = '<svg class="st-ico" viewBox="0 0 24 24" fill="#D66B9E" role="img" aria-label="Bloeit in deze maand"><title>Bloeit in deze maand</title><circle cx="12" cy="5.6" r="3.7"/><circle cx="18.1" cy="10" r="3.7"/><circle cx="15.8" cy="17.2" r="3.7"/><circle cx="8.2" cy="17.2" r="3.7"/><circle cx="5.9" cy="10" r="3.7"/><circle cx="12" cy="12" r="2.7" fill="#FAF7F0"/></svg>';
@@ -1670,7 +2046,7 @@
   function renderList() {
     const q = $("searchBox").value.trim().toLowerCase();
     const listEl = $("plantList");
-    const haystack = (p) => [p.name, p.variety, p.latin, p.category, plantVak(p), ZONE_LABEL[plantZone(p)]].join(" ").toLowerCase();
+    const haystack = (p) => { const v = plantVakObj(p); return [p.name, p.variety, p.latin, p.category, v ? "vak " + v.n : "", plantPart(p).name].join(" ").toLowerCase(); };
     const filtered = plants.filter(p => haystack(p).includes(q)).sort(compareBy(sortKey));
     if (sortDir < 0) filtered.reverse();
     $("plantCount").textContent = plants.length ? `(${plants.length})` : "";
@@ -1729,6 +2105,7 @@
   // Tabs inside the plant window.
   function showPlantTab(t) {
     document.querySelectorAll(".ptab-panel").forEach(el => el.classList.toggle("active", el.dataset.ptab === t));
+    if (t === "locatie" && pickerPartId) renderVakPicker(pickerPartId, pickedVak); // now the modal width is known
     document.querySelectorAll(".ptab-btn").forEach(b => {
       b.classList.toggle("active", b.dataset.ptab === t);
       b.setAttribute("aria-selected", b.dataset.ptab === t ? "true" : "false");
@@ -1745,12 +2122,12 @@
     showPlantTab("plant");
     $("plantModalBackdrop").scrollTop = 0;
     currentEditId = plant ? plant.id : null;
-    const zone = plant ? plantZone(plant) : (preset?.zone || currentZone);
-    const vak = plant ? plantVak(plant) : (preset?.vak || "");
+    const zone = plant ? plantPart(plant).id : (preset?.zone || currentPart().id);
+    const vak = plant ? plantVakId(plant) : (preset?.vak || "");
     $("plantModalTitle").textContent = plant ? "Plant bewerken" : "Nieuwe plant";
     $("plantName").value = plant?.name || "";
     $("plantLatin").value = plant?.latin || "";
-    $("plantZone").value = zone;
+    fillPartSelect(zone);
     renderVakPicker(zone, vak);
     $("plantVariety").value = plant?.variety || "";
     $("plantCategory").value = CATEGORIES.includes(plant?.category) ? plant.category : "";
@@ -1812,7 +2189,7 @@
     const data = {
       name,
       latin: $("plantLatin").value.trim(),
-      zone: $("plantZone").value,
+      zone: pickerPartId,
       vak: pickedVak,
       variety: $("plantVariety").value.trim(),
       category: $("plantCategory").value,
@@ -2343,6 +2720,7 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
     });
     try { localStorage.setItem("mijntuin.tab", tab); } catch {}
     if (tab === "kalender") renderCalendar();
+    if (tab === "tuin") renderGrid(); // the grid needs the visible width
     window.scrollTo(0, 0);
   }
   document.querySelectorAll(".tab-btn").forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
@@ -2711,7 +3089,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-30", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-31", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
@@ -2791,6 +3169,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     if (open("vakModalBackdrop")) { closeVakModal(); return true; }
     if (open("settingsModalBackdrop")) { $("settingsModalBackdrop").classList.remove("active"); return true; }
     if (open("plantModalBackdrop")) { closePlantModal(); return true; }
+    if (gridEdit) { setGridEdit(false); return true; }
     if (currentTab !== "tuin") { showTab("tuin"); return true; } // back from another tab goes to Tuin first
     return false;
   }
