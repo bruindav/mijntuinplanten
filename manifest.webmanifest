@@ -2,7 +2,7 @@
   "name": "Mijn Tuin",
   "short_name": "Mijn Tuin",
   "description": "Tuinregister met plantvakken: welke planten waar staan, wanneer ze bloeien en wanneer je snoeit en bemest.",
-  "version": "fix-38",
+  "version": "fix-39",
   "lang": "nl",
   "id": "./",
   "start_url": "./",

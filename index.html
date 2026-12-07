@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-38 -->
+<!-- fix-39 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1035,12 +1035,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-38</footer>
+<footer class="app-version mono">versie fix-39</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-39: betere tekening van een luchtfoto (scherpe randen, doorlopend pad, rustige kleuren als een tuinontwerp)
   // fix-38: achtergrond kiezen in Instellingen per tuindeel, met verbeteren (schaduw ophelderen), tekening maken, draaien en zichtbaarheid
   // fix-37: achtergrondfoto's apart opgeslagen (de tuin bleef anders te groot om kleuren op te slaan);
   //         per hokje: tikken kleurt, vinger even stilhouden en vegen kleurt meer, gewoon vegen schuift
@@ -1765,7 +1766,7 @@
     const fit = !t || Math.abs(Math.log((res.width / res.height) / (t.cols / t.rows))) < 0.25;
     $("bgInfo").textContent = (t ? `Het tuindeel is ${fmtM(t.cols * CELL_M)} × ${fmtM(t.rows * CELL_M)} m; de foto wordt daarop uitgerekt. ` : "")
       + (fit ? "De vorm past." : photoLand !== partLand ? "De foto ligt anders dan het tuindeel: draai hem een kwartslag." : "De vorm wijkt af; snijd de foto zo nodig bij tot de rand van het tuindeel.")
-      + (bgMode === "tekening" ? " Tekening: de foto vereenvoudigd tot vlakken met lijnen." : bgMode === "verbeterd" ? " Verbeterd: schaduw opgehelderd, kleuren en contrast versterkt." : "");
+      + (bgMode === "tekening" ? " Tekening: de foto vereenvoudigd tot een tuinontwerp met vlakken en lijnen." : bgMode === "verbeterd" ? " Verbeterd: schaduw opgehelderd, kleuren en contrast versterkt." : "");
   }
   $("saveBgBtn").onclick = async () => {
     if (!bgSource || !bgPartId) return;
@@ -1860,53 +1861,370 @@
     }
     joinRGB(id, R, G, B);
   }
-  // A simple drawing: a few soft colours (k-means), small spots merged into their surroundings, thin lines between areas.
-  function drawingFromImage(id, k = 6) {
-    const w = id.width, h = id.height, n = w * h;
-    let [R, G, B] = splitRGB(id);
-    R = blur2(R, w, h, 3); G = blur2(G, w, h, 3); B = blur2(B, w, h, 3);
-    let seed = 12345;
-    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const S = Math.min(5000, n), sample = new Float32Array(S * 3);
-    for (let i = 0; i < S; i++) { const j = Math.floor(rnd() * n); sample[3 * i] = R[j]; sample[3 * i + 1] = G[j]; sample[3 * i + 2] = B[j]; }
-    const cent = new Float32Array(k * 3);
-    for (let c = 0; c < k; c++) { const j = Math.floor((c + 0.5) * S / k); cent.set(sample.subarray(3 * j, 3 * j + 3), 3 * c); }
-    const nearest = (r, g, b) => {
-      let best = 0, bd = Infinity;
-      for (let c = 0; c < k; c++) { const dr = r - cent[3 * c], dg = g - cent[3 * c + 1], db = b - cent[3 * c + 2], d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = c; } }
-      return best;
-    };
-    for (let it = 0; it < 15; it++) {
-      const sum = new Float32Array(k * 3), num = new Float32Array(k);
-      for (let i = 0; i < S; i++) { const c = nearest(sample[3 * i], sample[3 * i + 1], sample[3 * i + 2]); num[c]++; sum[3 * c] += sample[3 * i]; sum[3 * c + 1] += sample[3 * i + 1]; sum[3 * c + 2] += sample[3 * i + 2]; }
-      for (let c = 0; c < k; c++) if (num[c]) for (let j = 0; j < 3; j++) cent[3 * c + j] = sum[3 * c + j] / num[c];
+  // ---------- Tekening van een luchtfoto (fix-39) ----------
+  // Turns an (already enhanced) aerial garden photo into a calm, coloured garden-plan drawing:
+  //  1. sRGB -> Lab (perceptual, colour weighted above light), on a working copy of at most ~0.3 Mpx,
+  //  2. edge-preserving smoothing (edge-avoiding a-trous filter), 3. over-segmentation (Felzenszwalb graph),
+  //  4. each segment gets a plan colour by what it looks like (white, roof, shade, green, paving, soil),
+  //  5. neighbours of the same kind and colour merge, 6. small regions and slivers join their best neighbour,
+  //  7. boundaries are rounded off (majority filter), specks removed, labels scaled back to full size,
+  //  8. fill + thin soft warm-brown outlines + faint paper grain.
+  // Tunable constants are collected in DW.
+  const DW = {
+    workPixels: 300000, // segmentation works on a copy of at most this many pixels (speed); lines are drawn at full size
+    sigmaR: 10,        // range (edge) sensitivity in weighted Lab units: smaller = keeps weaker edges
+    levels: 5,         // a-trous levels: reach is about 2^levels px
+    decay: 0.75,       // sigmaR shrinks by this factor per level (keeps edges crisp at the coarse levels)
+    wL: 0.6, wA: 1.6, wB: 1.2, // weights of L, a, b for smoothing/segmenting: colour (material) counts more than light
+    segK: 60,          // Felzenszwalb scale: larger = bigger regions (kept small: over-segment, then merge by meaning)
+    segMin: 0.00015,   // smallest segment straight after segmentation, as a fraction of the image area
+    minArea: 0.0015,   // smallest final region, as a fraction of the image area (merged into best neighbour)
+    kindMin: [0.1, 0.5, 1, 1, 0.6, 1], // minArea factor per kind (white, roof, shade, green, paving, soil): small white things stay
+    whiteCompact: 0.3, // a light region less compact than this (1 = disc) is drawn as paving instead of white
+    sliver: 2.5,       // a region with area < sliver * boundary length is a thin sliver and is merged away
+    mergeDE: 6,        // neighbouring regions of the same kind whose plan colours differ less than this become one
+    smoothRadius: 3,   // radius (px) of the majority filter that rounds off jagged boundaries
+    smoothPasses: 2,
+    speck: 0.0006,     // pieces smaller than this fraction of the image are absorbed after smoothing
+    ink: [0.36, 0.27, 0.19], // outline colour (warm dark brown)
+    inkAlpha: 0.85,
+    grain: 0.018,      // paper grain strength (0 = off)
+  };
+
+  // sRGB channels (0..255 floats) -> Lab channels
+  function dwSrgbToLab(R, G, B) {
+    const n = R.length;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const lin = (v) => { const c = v / 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; };
+    const lut = new Float32Array(1021); // 0..255 in quarter steps
+    for (let i = 0; i <= 1020; i++) lut[i] = lin(i / 4);
+    const L = new Float32Array(n), A = new Float32Array(n), Bo = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const r = lut[(R[i] * 4 + 0.5) | 0], g = lut[(G[i] * 4 + 0.5) | 0], b = lut[(B[i] * 4 + 0.5) | 0];
+      const fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505);
+      const fy = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      const fz = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+      L[i] = 116 * fy - 16; A[i] = 500 * (fx - fy); Bo[i] = 200 * (fy - fz);
     }
-    let lab = new Uint8Array(n);
-    for (let i = 0; i < n; i++) lab[i] = nearest(R[i], G[i], B[i]);
-    for (let round = 0; round < 3; round++) {
-      const best = new Float32Array(n), next = new Uint8Array(n);
-      for (let c = 0; c < k; c++) {
-        const ind = new Float32Array(n);
-        for (let i = 0; i < n; i++) ind[i] = lab[i] === c ? 1 : 0;
-        const v = boxBlur(ind, w, h, 3);
-        for (let i = 0; i < n; i++) if (v[i] > best[i]) { best[i] = v[i]; next[i] = c; }
+    return [L, A, Bo];
+  }
+  function dwLabToRgb(L, a, b) {
+    const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200;
+    const inv = (t) => (t > 0.206893 ? t * t * t : (t - 16 / 116) / 7.787);
+    const X = inv(fx) * 0.9505, Y = inv(fy), Z = inv(fz) * 1.089;
+    const g = (c) => { c = Math.min(Math.max(c, 0), 1); return c > 0.0031308 ? 1.055 * Math.pow(c, 1 / 2.4) - 0.055 : 12.92 * c; };
+    return [g(3.2406 * X - 1.5372 * Y - 0.4986 * Z), g(-0.9689 * X + 1.8758 * Y + 0.0415 * Z), g(0.0557 * X - 0.2040 * Y + 1.0570 * Z)];
+  }
+
+  // Edge-avoiding a-trous filter (Dammertz et al. 2010): 5x5 B3-spline taps with growing holes (1,2,4,..),
+  // each tap weighted by colour similarity, so smoothing spreads far inside a region but stops at edges. O(25 n) per level.
+  function dwAtrous(chans, w, h, sigmaR, levels, decay) {
+    const n = w * h, k5 = [1 / 16, 1 / 4, 3 / 8, 1 / 4, 1 / 16];
+    let cur = chans.map((c) => c.slice());
+    const LUTN = 1024, lut = new Float32Array(LUTN + 1);
+    for (let level = 0; level < levels; level++) {
+      const step = 1 << level, sr = sigmaR * Math.pow(decay, level), maxD = 9 * sr * sr; // cut-off at 3 sigma
+      for (let t = 0; t <= LUTN; t++) lut[t] = Math.exp(-(t / LUTN) * maxD / (sr * sr));
+      const scale = LUTN / maxD;
+      const out = cur.map(() => new Float32Array(n));
+      const [c0, c1, c2] = cur;
+      const refl = (v, m) => { if (v < 0) v = -v; if (v >= m) v = 2 * m - 2 - v; return v < 0 || v >= m ? -1 : v; };
+      const xi = new Int32Array(5 * w), yi = new Int32Array(5 * h);
+      for (let x = 0; x < w; x++) for (let j = 0; j < 5; j++) { const v = refl(x + (j - 2) * step, w); xi[5 * x + j] = v < 0 ? x : v; }
+      for (let y = 0; y < h; y++) for (let j = 0; j < 5; j++) { const v = refl(y + (j - 2) * step, h); yi[5 * y + j] = (v < 0 ? y : v) * w; }
+      const o0 = out[0], o1 = out[1], o2 = out[2];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, p0 = c0[i], p1 = c1[i], p2 = c2[i];
+        let sw = 0, s0 = 0, s1 = 0, s2 = 0;
+        for (let jy = 0; jy < 5; jy++) {
+          const ky = k5[jy], row = yi[5 * y + jy];
+          for (let jx = 0; jx < 5; jx++) {
+            const q = row + xi[5 * x + jx], d0 = c0[q] - p0, d1 = c1[q] - p1, d2 = c2[q] - p2, dd = d0 * d0 + d1 * d1 + d2 * d2;
+            if (dd >= maxD) continue;
+            const wt = ky * k5[jx] * lut[(dd * scale) | 0];
+            sw += wt; s0 += wt * c0[q]; s1 += wt * c1[q]; s2 += wt * c2[q];
+          }
+        }
+        o0[i] = s0 / sw; o1[i] = s1 / sw; o2[i] = s2 / sw;
       }
-      lab = next;
+      cur = out;
     }
-    const pal = [];
-    for (let c = 0; c < k; c++) {
-      let r = cent[3 * c], g = cent[3 * c + 1], b = cent[3 * c + 2];
-      const l = lumOf(r, g, b);
-      r = l + (r - l) * 1.7; g = l + (g - l) * 1.7; b = l + (b - l) * 1.7;
-      pal.push([r * 0.72 + 0.98 * 0.28, g * 0.72 + 0.97 * 0.28, b * 0.72 + 0.93 * 0.28]);
-    }
-    const ink = [0.33, 0.27, 0.21];
+    return cur;
+  }
+
+  // Area-average resize of float channels from w x h to w2 x h2 (w2 <= w, h2 <= h).
+  function dwResize(chans, w, h, w2, h2) {
+    if (w2 === w && h2 === h) return chans;
+    const x0 = new Int32Array(w2 + 1), y0 = new Int32Array(h2 + 1);
+    for (let x = 0; x <= w2; x++) x0[x] = Math.min(w, Math.round(x * w / w2));
+    for (let y = 0; y <= h2; y++) y0[y] = Math.min(h, Math.round(y * h / h2));
+    return chans.map((c) => {
+      const out = new Float32Array(w2 * h2);
+      for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+        let s = 0, k = 0;
+        for (let yy = y0[y]; yy < Math.max(y0[y + 1], y0[y] + 1); yy++) for (let xx = x0[x]; xx < Math.max(x0[x + 1], x0[x] + 1); xx++) { s += c[yy * w + xx]; k++; }
+        out[y * w2 + x] = s / k;
+      }
+      return out;
+    });
+  }
+
+  // Union-find helpers on Int32Array parents.
+  function dwFind(p, i) { while (p[i] !== i) { p[i] = p[p[i]]; i = p[i]; } return i; }
+
+  // Felzenszwalb-Huttenlocher graph segmentation on a 4/8-connected grid; edge weights are Lab distances.
+  // Returns a parent array (Int32Array) where dwFind gives the region root.
+  function dwSegment(L, A, B, w, h, k, minSize) {
+    const n = w * h;
+    // edges: right, down, down-right, down-left
+    const m = 4 * n;
+    const ea = new Int32Array(m), eb = new Int32Array(m), ew = new Uint16Array(m);
+    const Q = 16; // weight quantisation (1/16 Lab unit) for a counting sort
+    let ne = 0;
+    const add = (i, j) => {
+      const dl = L[i] - L[j], da = A[i] - A[j], db = B[i] - B[j];
+      ea[ne] = i; eb[ne] = j; ew[ne] = Math.min(65535, Math.round(Math.sqrt(dl * dl + da * da + db * db) * Q)); ne++;
+    };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, p = pal[lab[i]];
-      const edge = (x + 1 < w && lab[i + 1] !== lab[i]) || (y + 1 < h && lab[i + w] !== lab[i]);
-      R[i] = edge ? p[0] * 0.4 + ink[0] * 0.6 : p[0]; G[i] = edge ? p[1] * 0.4 + ink[1] * 0.6 : p[1]; B[i] = edge ? p[2] * 0.4 + ink[2] * 0.6 : p[2];
+      const i = y * w + x;
+      if (x + 1 < w) add(i, i + 1);
+      if (y + 1 < h) { add(i, i + w); if (x + 1 < w) add(i, i + w + 1); if (x > 0) add(i, i + w - 1); }
     }
-    joinRGB(id, R, G, B);
+    let maxW = 0; for (let e = 0; e < ne; e++) if (ew[e] > maxW) maxW = ew[e];
+    const cnt = new Uint32Array(maxW + 2);
+    for (let e = 0; e < ne; e++) cnt[ew[e] + 1]++;
+    for (let v = 1; v <= maxW + 1; v++) cnt[v] += cnt[v - 1];
+    const order = new Int32Array(ne);
+    for (let e = 0; e < ne; e++) order[cnt[ew[e]]++] = e;
+    const par = new Int32Array(n), size = new Int32Array(n).fill(1), thr = new Float32Array(n).fill(k);
+    for (let i = 0; i < n; i++) par[i] = i;
+    for (let o = 0; o < ne; o++) {
+      const e = order[o];
+      let a = dwFind(par, ea[e]), b = dwFind(par, eb[e]);
+      if (a === b) continue;
+      const wt = ew[e] / Q;
+      if (wt <= thr[a] && wt <= thr[b]) {
+        if (size[a] < size[b]) { const t = a; a = b; b = t; }
+        par[b] = a; size[a] += size[b]; thr[a] = wt + k / size[a];
+      }
+    }
+    // small regions: join along the weakest edges first (they are sorted)
+    for (let o = 0; o < ne; o++) {
+      const e = order[o];
+      let a = dwFind(par, ea[e]), b = dwFind(par, eb[e]);
+      if (a !== b && (size[a] < minSize || size[b] < minSize)) {
+        if (size[a] < size[b]) { const t = a; a = b; b = t; }
+        par[b] = a; size[a] += size[b];
+      }
+    }
+    return par;
+  }
+
+  // Plan colour (Lab) for a region with mean Lab (L, a, b). Returns [L, a, b, kind].
+  // kinds: 0 white, 1 roof, 2 shaded, 3 vegetation, 4 paving, 5 soil
+  function dwPlanColour(L, a, b) {
+    const C = Math.hypot(a, b);
+    if ((L > 68 && C < 12) || L > 86) return [96, 0, 3, 0];                                   // white: shed, table, chairs
+    if (a > 10 && b > 8) return [Math.min(66, Math.max(54, 58 + (L - 58) * 0.4)), 23, 22, 1]; // roof tiles, brick
+    if (b < 1 && L < 65) {                                                         // bluish = in the shadow of the house
+      const g = Math.min(1, Math.max(0, (-a - 1) / 8));                             // greenness left in the shade
+      return [Math.min(62, Math.max(50, 55 + (L - 42) * 0.5)), -5 - 7 * g, 6 + 6 * g, 2];
+    }
+    if (a > -6.5 && ((L >= 47 && C < 10) || (L >= 52 && C < 16))) return [Math.min(91, Math.max(84, 87 + (L - 57) * 0.25)), 2, 13, 4]; // path, terrace
+    if ((a > 1.5 && b > 6 && L >= 35) || (a > -6.5 && C >= 10 && L >= 40)) return [Math.min(68, Math.max(56, 62 + (L - 45) * 0.4)), 6, 17, 5];   // bare soil
+    const g = Math.min(1, Math.max(0, (-a - 4) / 12));                              // vegetation: 0 dull/dark, 1 vivid
+    return [Math.min(80, Math.max(54, 64 + (L - 46) * 0.7)), -9 - 11 * g, 14 + 9 * g, 3];
+  }
+
+  // Region adjacency (shared boundary length) of a label image with nr labels: Map key a*nr+b (a<b) -> count.
+  function dwAdjacency(lab, w, h, nr) {
+    const adj = new Map();
+    const add = (p, q) => { const k = p < q ? p * nr + q : q * nr + p; adj.set(k, (adj.get(k) || 0) + 1); };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, c = lab[i];
+      if (x + 1 < w && lab[i + 1] !== c) add(c, lab[i + 1]);
+      if (y + 1 < h && lab[i + w] !== c) add(c, lab[i + w]);
+    }
+    return adj;
+  }
+
+  // Majority (mode) filter on a label image within a disk of radius r; only pixels near a boundary are visited.
+  function dwModeFilter(lab, w, h, r, passes) {
+    const offs = [], wts = [];
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const q = dx * dx + dy * dy;
+      if (q <= r * r + r) { offs.push([dx, dy]); wts.push(1 / (1 + q / (r * r))); }
+    }
+    const m = offs.length, ls = new Int32Array(m), ws = new Float32Array(m);
+    for (let pass = 0; pass < passes; pass++) {
+      const nx = lab.slice();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, c = lab[i];
+        if ((x === 0 || lab[i - 1] === c) && (x === w - 1 || lab[i + 1] === c) && (y === 0 || lab[i - w] === c) && (y === h - 1 || lab[i + w] === c)) {
+          // interior pixel: only visit if a boundary is within r (cheap test on the 4 far points)
+          const xl = Math.max(0, x - r), xr = Math.min(w - 1, x + r), yt = Math.max(0, y - r), yb = Math.min(h - 1, y + r);
+          if (lab[y * w + xl] === c && lab[y * w + xr] === c && lab[yt * w + x] === c && lab[yb * w + x] === c &&
+              lab[yt * w + xl] === c && lab[yb * w + xr] === c && lab[yt * w + xr] === c && lab[yb * w + xl] === c) continue;
+        }
+        let k = 0;
+        for (let j = 0; j < m; j++) {
+          const xx = x + offs[j][0], yy = y + offs[j][1];
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const v = lab[yy * w + xx];
+          let t = 0; while (t < k && ls[t] !== v) t++;
+          if (t === k) { ls[k] = v; ws[k] = 0; k++; }
+          ws[t] += wts[j];
+        }
+        let best = c, bw = -1;
+        for (let t = 0; t < k; t++) if (ws[t] > bw || (ws[t] === bw && ls[t] === c)) { bw = ws[t]; best = ls[t]; }
+        nx[i] = best;
+      }
+      lab = nx;
+    }
+    return lab;
+  }
+
+  // Connected pieces of a label image smaller than minPx take the label that surrounds them most (in place).
+  function dwRemoveSpecks(lab, w, h, minPx) {
+    const n = w * h, seen = new Uint8Array(n), stack = new Int32Array(n), comp = new Int32Array(n);
+    for (let s = 0; s < n; s++) {
+      if (seen[s]) continue;
+      const c = lab[s];
+      let top = 0, k = 0;
+      stack[top++] = s; seen[s] = 1;
+      while (top) {
+        const i = stack[--top]; comp[k++] = i;
+        const x = i % w;
+        if (x > 0 && !seen[i - 1] && lab[i - 1] === c) { seen[i - 1] = 1; stack[top++] = i - 1; }
+        if (x < w - 1 && !seen[i + 1] && lab[i + 1] === c) { seen[i + 1] = 1; stack[top++] = i + 1; }
+        if (i >= w && !seen[i - w] && lab[i - w] === c) { seen[i - w] = 1; stack[top++] = i - w; }
+        if (i + w < n && !seen[i + w] && lab[i + w] === c) { seen[i + w] = 1; stack[top++] = i + w; }
+      }
+      if (k >= minPx) continue;
+      const votes = new Map();
+      for (let j = 0; j < k; j++) {
+        const i = comp[j], x = i % w;
+        for (const q of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+          if (q < 0 || q >= n || lab[q] === c) continue;
+          votes.set(lab[q], (votes.get(lab[q]) || 0) + 1);
+        }
+      }
+      let best = c, bv = 0;
+      for (const [v, m] of votes) if (m > bv) { bv = m; best = v; }
+      for (let j = 0; j < k; j++) lab[comp[j]] = best;
+    }
+  }
+
+  function drawingFromImage(id) {
+    const W = id.width, H = id.height, N = W * H, d = id.data;
+    if (N === 0) return;
+    // segmentation runs on a working copy of at most DW.workPixels; drawing happens at full size
+    const f = Math.max(1, Math.sqrt(N / DW.workPixels)), w = Math.max(1, Math.round(W / f)), h = Math.max(1, Math.round(H / f)), n = w * h;
+    // 1. Lab, weighted so that colour differences (lawn vs path) count more than light differences (texture, shade)
+    const R0 = new Float32Array(N), G0 = new Float32Array(N), B0r = new Float32Array(N);
+    for (let i = 0; i < N; i++) { R0[i] = d[4 * i]; G0[i] = d[4 * i + 1]; B0r[i] = d[4 * i + 2]; }
+    const [L0, A0, B0] = dwSrgbToLab(...dwResize([R0, G0, B0r], W, H, w, h));
+    for (let i = 0; i < n; i++) { L0[i] *= DW.wL; A0[i] *= DW.wA; B0[i] *= DW.wB; }
+    // 2. edge-preserving smoothing (edge-avoiding a-trous), on a lightly denoised image
+    const S = dwAtrous([blur2(L0, w, h, 1), blur2(A0, w, h, 1), blur2(B0, w, h, 1)], w, h, DW.sigmaR, DW.levels, DW.decay);
+    const [L, A, B] = S;
+    // 3. over-segment
+    const par = dwSegment(L, A, B, w, h, DW.segK, Math.max(6, Math.round(DW.segMin * n)));
+    let lab = new Int32Array(n);
+    const rid = new Int32Array(n).fill(-1);
+    let nr = 0;
+    for (let i = 0; i < n; i++) { const r = dwFind(par, i); if (rid[r] < 0) rid[r] = nr++; lab[i] = rid[r]; }
+    // 4. mean colour per segment (true Lab again) -> plan colour and kind
+    const sl = new Float64Array(nr), sa = new Float64Array(nr), sb = new Float64Array(nr), sn = new Float64Array(nr);
+    for (let i = 0; i < n; i++) { const r = lab[i]; sl[r] += L[i]; sa[r] += A[i]; sb[r] += B[i]; sn[r]++; }
+    for (let r = 0; r < nr; r++) { sl[r] /= sn[r] * DW.wL; sa[r] /= sn[r] * DW.wA; sb[r] /= sn[r] * DW.wB; }
+    const plan = new Float32Array(nr * 4);
+    for (let r = 0; r < nr; r++) plan.set(dwPlanColour(sl[r], sa[r], sb[r]), 4 * r);
+    const p2 = new Int32Array(nr); for (let r = 0; r < nr; r++) p2[r] = r;
+    const join = (a, b) => { // b into a, area-weighted plan colour; a keeps its kind
+      const s = sn[a] + sn[b];
+      for (let c = 0; c < 3; c++) plan[4 * a + c] = (plan[4 * a + c] * sn[a] + plan[4 * b + c] * sn[b]) / s;
+      sl[a] = (sl[a] * sn[a] + sl[b] * sn[b]) / s; sa[a] = (sa[a] * sn[a] + sa[b] * sn[b]) / s; sb[a] = (sb[a] * sn[a] + sb[b] * sn[b]) / s;
+      p2[b] = a; sn[a] = s;
+    };
+    const dE = (a, b) => Math.hypot(plan[4 * a] - plan[4 * b], plan[4 * a + 1] - plan[4 * b + 1], plan[4 * a + 2] - plan[4 * b + 2]);
+    // 5. merge neighbours of the same kind with nearly the same plan colour (biggest boundaries first)
+    {
+      const adj = [...dwAdjacency(lab, w, h, nr)].sort((x, y) => y[1] - x[1]);
+      for (let pass = 0; pass < 2; pass++) for (const [key] of adj) {
+        let a = dwFind(p2, Math.floor(key / nr)), b = dwFind(p2, key % nr);
+        if (a === b || plan[4 * a + 3] !== plan[4 * b + 3] || dE(a, b) > DW.mergeDE) continue;
+        // white things all get the same plan colour: only merge them if the photo colours are close too
+        if (plan[4 * a + 3] === 0 && Math.hypot(sl[a] - sl[b], sa[a] - sa[b], sb[a] - sb[b]) > DW.mergeDE) continue;
+        if (sn[a] < sn[b]) { const t = a; a = b; b = t; }
+        join(a, b);
+      }
+    }
+    // 6. regions that are still too small go to the neighbour they share most boundary with (ties: most similar)
+    const minArea = Math.max(8, Math.round(DW.minArea * n));
+    for (let round = 0; round < 4; round++) {
+      for (let i = 0; i < n; i++) lab[i] = dwFind(p2, lab[i]);
+      const best = new Map(), adj = dwAdjacency(lab, w, h, nr), perim = new Float64Array(nr);
+      for (const [key, len] of adj) { perim[Math.floor(key / nr)] += len; perim[key % nr] += len; }
+      // too small for its kind, or a thin sliver (halo around an object, seam between two areas)
+      const weak = (s) => sn[s] < minArea * DW.kindMin[plan[4 * s + 3]] || (sn[s] < 10 * minArea && sn[s] < DW.sliver * perim[s]);
+      for (const [key, len] of adj) {
+        const a = Math.floor(key / nr), b = key % nr;
+        for (const [s, o] of [[a, b], [b, a]]) {
+          if (!weak(s)) continue;
+          const score = len / (1 + dE(s, o) / 15);
+          const cur = best.get(s);
+          if (!cur || score > cur[1]) best.set(s, [o, score]);
+        }
+      }
+      if (!best.size) break;
+      const small = [...best.keys()].sort((x, y) => sn[x] - sn[y]);
+      for (const s of small) {
+        const a = dwFind(p2, best.get(s)[0]), b = dwFind(p2, s);
+        if (a !== b && b === s) join(a, b);
+      }
+    }
+    for (let i = 0; i < n; i++) lab[i] = dwFind(p2, lab[i]);
+    // a light region that is long and thin or very large is a path or terrace, not a white object
+    {
+      const perim = new Float64Array(nr);
+      for (const [key, len] of dwAdjacency(lab, w, h, nr)) { perim[Math.floor(key / nr)] += len; perim[key % nr] += len; }
+      for (let r = 0; r < nr; r++) {
+        if (p2[r] !== r || plan[4 * r + 3] !== 0 || sl[r] > 86) continue;
+        const compact = 4 * Math.PI * sn[r] / Math.max(1, perim[r] * perim[r]) * 1.6; // 4-neighbour perimeter overestimates ~1.27x
+        if (compact < DW.whiteCompact || sn[r] > 0.06 * n) plan.set(dwPlanColour(Math.min(sl[r], 64), sa[r], Math.max(sb[r], 4)), 4 * r);
+      }
+    }
+    // 7. round off jagged boundaries (majority vote in a small disk) and drop loose specks, at working size
+    lab = dwModeFilter(lab, w, h, DW.smoothRadius, DW.smoothPasses);
+    dwRemoveSpecks(lab, w, h, Math.max(4, Math.round(DW.speck * n)));
+    if (n !== N) { // labels back to full size, then one small majority pass to undo the pixel steps
+      const big = new Int32Array(N);
+      for (let y = 0; y < H; y++) { const sy = Math.min(h - 1, Math.floor((y + 0.5) * h / H)) * w; for (let x = 0; x < W; x++) big[y * W + x] = lab[sy + Math.min(w - 1, Math.floor((x + 0.5) * w / W))]; }
+      lab = dwModeFilter(big, W, H, Math.ceil(f) + 1, 1);
+    }
+    // 8. render: plan colours, soft outlines, faint paper grain
+    const rgb = new Float32Array(nr * 3);
+    for (let r = 0; r < nr; r++) if (p2[r] === r) rgb.set(dwLabToRgb(plan[4 * r], plan[4 * r + 1], plan[4 * r + 2]), 3 * r);
+    const edge = new Float32Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if ((x + 1 < W && lab[i] !== lab[i + 1]) || (y + 1 < H && lab[i] !== lab[i + W])) edge[i] = 1;
+    }
+    const soft = boxBlur(edge, W, H, 1);
+    const ink = DW.ink;
+    let seed = 9871;
+    for (let i = 0; i < N; i++) {
+      const r = lab[i];
+      seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+      const gr = 1 + DW.grain * ((seed / 0x7fffffff) - 0.5) * 2;
+      const al = Math.min(1, edge[i] * 0.55 + soft[i] * 0.9) * DW.inkAlpha;
+      for (let c = 0; c < 3; c++) {
+        const v = rgb[3 * r + c] * gr;
+        d[4 * i + c] = Math.round(Math.min(1, Math.max(0, v * (1 - al) + ink[c] * al)) * 255);
+      }
+      d[4 * i + 3] = 255;
+    }
   }
 
   function listenGarden() {
@@ -3695,7 +4013,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-38", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-39", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
