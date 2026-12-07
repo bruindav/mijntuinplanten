@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-36 -->
+<!-- fix-37 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -182,7 +182,7 @@
   .grid-tools button{padding:6px 11px;font-size:0.78rem;}
   .grid-tools .spacer{flex:1;}
   .grid-tools .zoom-btn{min-width:36px;padding:6px 0;font-size:1rem;line-height:1;}
-  #mapWrap{overflow:auto;max-height:72vh;overscroll-behavior:contain;}
+  #mapWrap{overflow:auto;max-height:72vh;overscroll-behavior-x:contain;} /* fix-37: vertical scrolling continues on the page */
   #vakStage{position:relative;}
   #mapImg{width:100%;height:100%;object-fit:fill;}
   #vakGrid{position:absolute;inset:0;display:block;--cs:20px;
@@ -223,7 +223,6 @@
   .zoom-ctl .zoom-btn{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--line);background:rgba(250,247,240,0.95);
     color:var(--moss);font-size:1.25rem;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(34,40,31,0.18);}
   #vakGrid.painting{cursor:crosshair;}
-  #vakGrid.painting.paint-cells{touch-action:none;}
   #vakGrid.painting .vak{pointer-events:none;opacity:0.55;background:rgba(255,255,255,0.6);border-style:solid;align-items:center;justify-content:center;padding:0;}
   #vakGrid.painting .vak .vak-label{position:static;}
   .swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
@@ -1008,12 +1007,14 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-36</footer>
+<footer class="app-version mono">versie fix-37</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-37: achtergrondfoto's apart opgeslagen (de tuin bleef anders te groot om kleuren op te slaan);
+  //         per hokje: tikken kleurt, vinger even stilhouden en vegen kleurt meer, gewoon vegen schuift
   // fix-36: bij bewerken/inkleuren kun je verder schuiven, zodat ook de onderste hokjes boven het menu komen
   // fix-35: tot 3 foto's per plant met seizoen, direct een foto maken, herkennen met alle foto's
   // fix-34: achtergrondfoto van een tuindeel weghalen
@@ -1176,7 +1177,13 @@
         subs[kind].push(cb); fireOnly(kind);
         return () => { subs[kind] = subs[kind].filter(f => f !== cb); };
       },
-      async setDoc(ref, d, opts) { data.garden = opts && opts.merge ? { ...data.garden, ...clone(d) } : clone(d); fire("garden"); },
+      async setDoc(ref, d, opts) {
+        if (ref && ref.kind === "plant") { // fix-37
+          data.plants[ref.id] = opts && opts.merge ? { ...(data.plants[ref.id] || {}), ...clone(d) } : clone(d);
+          fire("plants"); return;
+        }
+        data.garden = opts && opts.merge ? { ...data.garden, ...clone(d) } : clone(d); fire("garden");
+      },
       async addDoc(col, d) {
         let id;
         do { id = (DEMO ? "demo-nieuw-" : "p") + (++n) + (DEMO ? "" : "-" + Date.now().toString(36)); } while (data.plants[id]);
@@ -1373,8 +1380,39 @@
   async function saveParts(parts) {
     await setDoc(gardenDocRef, { parts: JSON.parse(JSON.stringify(parts)) }, { merge: true });
   }
+  // fix-37: a background photo is kept in its own document ("achtergrond-<tuindeel>") in the plants collection,
+  // so the garden document (tuindelen, vakken, kleuren) stays small. Older photos in the garden document are moved.
+  let backgrounds = {}; // tuindeel id -> photo
+  let plantsLoaded = false, movingBackgrounds = false;
+  const BG_PREFIX = "achtergrond-";
+  const isBackgroundDoc = (d) => d && d.type === "achtergrond";
+  function legacyBackgroundFields() {
+    const out = [];
+    for (const k of Object.keys(gardenData)) {
+      if (!gardenData[k]) continue;
+      if (k.startsWith("mapImage_")) out.push([k, k.slice(9)]);
+      else if (k === "mapImageVoortuin") out.push([k, "voortuin"]);
+      else if (k === "mapImageAchtertuin") out.push([k, "achtertuin"]);
+    }
+    return out;
+  }
+  async function moveOldBackgrounds() {
+    if (movingBackgrounds || !plantsLoaded || DEMO) return;
+    const fields = legacyBackgroundFields();
+    if (!fields.length) return;
+    movingBackgrounds = true;
+    try {
+      const clear = {};
+      for (const [k, partId] of fields) {
+        if (!backgrounds[partId]) await setDoc(doc(plantsCol, BG_PREFIX + partId), { type: "achtergrond", partId, src: gardenData[k] });
+        clear[k] = "";
+      }
+      await setDoc(gardenDocRef, clear, { merge: true }); // only after the photos are safe in their own documents
+    } catch (err) { console.warn("Achtergrondfoto's verplaatsen mislukt", err); }
+    movingBackgrounds = false;
+  }
   function mapImageOf(id) {
-    return gardenData["mapImage_" + id]
+    return backgrounds[id] || gardenData["mapImage_" + id]
       || (id === "voortuin" ? gardenData.mapImageVoortuin : id === "achtertuin" ? gardenData.mapImageAchtertuin : "")
       || "";
   }
@@ -1597,25 +1635,38 @@
     const file = e.target.files[0];
     if (!file) return;
     const t = currentPart();
-    const dataUrl = await fileToDataURL(file, 1600);
-    await setDoc(gardenDocRef, { ["mapImage_" + t.id]: dataUrl }, { merge: true });
-    toast("Achtergrondfoto voor " + t.name + " opgeslagen");
+    try {
+      const dataUrl = await fileToDataURL(file, 1400);
+      await setDoc(doc(plantsCol, BG_PREFIX + t.id), { type: "achtergrond", partId: t.id, src: dataUrl });
+      const clear = {};
+      if (gardenData["mapImage_" + t.id]) clear["mapImage_" + t.id] = "";
+      if (t.id === "voortuin" && gardenData.mapImageVoortuin) clear.mapImageVoortuin = "";
+      if (t.id === "achtertuin" && gardenData.mapImageAchtertuin) clear.mapImageAchtertuin = "";
+      if (Object.keys(clear).length) await setDoc(gardenDocRef, clear, { merge: true });
+      toast("Achtergrondfoto voor " + t.name + " opgeslagen");
+    } catch (err) { toast("Opslaan van de foto mislukt: " + err.message); }
     e.target.value = ""; // fix-34: the same photo can be chosen again
   };
   // fix-34: remove the background photo of the shown tuindeel (also the one stored before fix-31).
   $("removeMapBtn").onclick = async () => {
     const t = currentPart();
     if (!confirm(`De achtergrondfoto van ${t.name} weghalen? Je plantvakken en kleuren blijven staan.`)) return;
-    const upd = { ["mapImage_" + t.id]: "" };
-    if (t.id === "voortuin") upd.mapImageVoortuin = "";
-    if (t.id === "achtertuin") upd.mapImageAchtertuin = "";
-    try { await setDoc(gardenDocRef, upd, { merge: true }); toast("Achtergrondfoto weggehaald"); }
+    const upd = {};
+    if (gardenData["mapImage_" + t.id]) upd["mapImage_" + t.id] = "";
+    if (t.id === "voortuin" && gardenData.mapImageVoortuin) upd.mapImageVoortuin = "";
+    if (t.id === "achtertuin" && gardenData.mapImageAchtertuin) upd.mapImageAchtertuin = "";
+    try {
+      if (backgrounds[t.id]) await deleteDoc(doc(plantsCol, BG_PREFIX + t.id));
+      if (Object.keys(upd).length) await setDoc(gardenDocRef, upd, { merge: true });
+      toast("Achtergrondfoto weggehaald");
+    }
     catch (err) { toast("Weghalen mislukt: " + err.message); }
   };
 
   function listenGarden() {
     onSnapshot(gardenDocRef, snap => {
       gardenData = snap.data() || {};
+      moveOldBackgrounds();
       partsCache = null;
       renderTuin();
       renderList();
@@ -1643,7 +1694,6 @@
     grid.style.setProperty("--cs", cs + "px");
     grid.classList.toggle("editing", gridEdit);
     grid.classList.toggle("painting", gridPaint);
-    grid.classList.toggle("paint-cells", gridPaint && paintShape === "hokje");
     drawColors($("colorLayer"), t, cs);
     renderColorLegend(t);
     grid.innerHTML = "";
@@ -1760,7 +1810,7 @@
     cells.forEach(({ c, r }) => { if (paintKey === "gum") delete colors[c + ":" + r]; else colors[c + ":" + r] = paintKey; });
     t.colors = colors;
     try { await saveParts(parts); }
-    catch (err) { toast("Opslaan mislukt: " + err.message); renderGrid(); }
+    catch (err) { toast("Kleuren opslaan mislukt: " + err.message); renderGrid(); }
   }
   function rectCells(r) {
     const out = [];
@@ -1774,14 +1824,18 @@
     applyPaint(rectCells(rect));
     renderGrid();
   }
-  // Per hokje: tap or swipe over hokjes; the colour shows at once and is saved when the finger is lifted.
+  // Per hokje (fix-37): a tap colours one hokje; keep the finger still for a moment and then swipe to colour more;
+  // a normal swipe scrolls the grid. With a mouse, press and drag colours straight away.
+  let paintingNow = false;
   $("vakGrid").addEventListener("pointerdown", (e) => {
     if (!gridPaint || paintShape !== "hokje" || e.button) return;
-    e.preventDefault();
-    const t = currentPart();
-    const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
+    const grid = $("vakGrid");
+    const cs = parseFloat(grid.style.getPropertyValue("--cs")) || 20;
     const ctx = $("colorLayer").getContext("2d");
     const seen = new Map();
+    const x0 = e.clientX, y0 = e.clientY;
+    let moved = false, timer = null;
+    paintingNow = false;
     const paintAt = (ev) => {
       const cell = cellAt(ev);
       if (!cell || seen.has(cell.c + ":" + cell.r)) return;
@@ -1789,27 +1843,45 @@
       if (paintKey === "gum") ctx.clearRect(cell.c * cs, cell.r * cs, cs, cs);
       else { ctx.fillStyle = paintOf(paintKey).color; ctx.fillRect(cell.c * cs, cell.r * cs, cs, cs); }
     };
-    paintAt(e);
-    const grid = $("vakGrid");
-    try { grid.setPointerCapture(e.pointerId); } catch {}
-    const move = (ev) => paintAt(ev);
-    const up = () => {
+    const begin = () => {
+      paintingNow = true;
+      try { grid.setPointerCapture(e.pointerId); } catch {}
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+      paintAt(e);
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
       grid.removeEventListener("pointermove", move);
       grid.removeEventListener("pointerup", up);
-      grid.removeEventListener("pointercancel", up);
+      grid.removeEventListener("pointercancel", cancel);
+      paintingNow = false;
+    };
+    const move = (ev) => {
+      if (paintingNow) { paintAt(ev); return; }
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { moved = true; cleanup(); } // a swipe: let it scroll
+    };
+    const up = () => {
+      const wasPainting = paintingNow;
+      cleanup();
+      if (!wasPainting && !moved) paintAt(e); // a tap
       applyPaint([...seen.values()]);
     };
+    const cancel = () => { const wasPainting = paintingNow; cleanup(); if (wasPainting) applyPaint([...seen.values()]); else renderGrid(); };
+    if (e.pointerType === "mouse") { e.preventDefault(); begin(); }
+    else timer = setTimeout(begin, 280);
     grid.addEventListener("pointermove", move);
     grid.addEventListener("pointerup", up);
-    grid.addEventListener("pointercancel", up);
+    grid.addEventListener("pointercancel", cancel);
   });
+  // While colouring with the finger the page must not scroll along.
+  $("vakGrid").addEventListener("touchmove", (e) => { if (paintingNow) e.preventDefault(); }, { passive: false });
   function renderPaintBar(bar, done) {
     const sw = PAINTS.map(x => `<button type="button" class="swatch" data-paint="${x.key}" aria-pressed="${paintKey === x.key}"><i style="background:${x.color}"></i>${x.label}</button>`).join("")
       + `<button type="button" class="swatch gum" data-paint="gum" aria-pressed="${paintKey === "gum"}"><i></i>Gum</button>`;
     const how = paintCorner
       ? "Tik nu de <b>tweede hoek</b> aan. Tik hetzelfde hokje nog eens om alleen dat hokje te kleuren."
       : paintShape === "vlak" ? "Kies een kleur en tik twee hokjes aan als hoeken van een vlak."
-      : "Kies een kleur en tik of veeg over de hokjes. Verschuiven van het raster kan dan niet; zoom zo nodig uit of kies Vlak.";
+      : "Tik een hokje om het te kleuren. Houd je vinger even stil en veeg dan om meer hokjes te kleuren. Gewoon vegen schuift het raster.";
     bar.innerHTML = `<b>Raster inkleuren</b> · ${how}
       <div class="swatches">${sw}</div>
       <div class="acts"><span class="seg"><button type="button" data-shape="vlak" aria-pressed="${paintShape === "vlak"}">Vlak</button><button type="button" data-shape="hokje" aria-pressed="${paintShape === "hokje"}">Per hokje</button></span>
@@ -2196,7 +2268,12 @@
   // ---------- Plants: Firestore live sync ----------
   function listenPlants() {
     onSnapshot(plantsCol, snap => {
-      plants = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      backgrounds = {};
+      all.filter(isBackgroundDoc).forEach(b => { if (b.src) backgrounds[b.partId] = b.src; });
+      plants = all.filter(d => !isBackgroundDoc(d)); // fix-37
+      plantsLoaded = true;
+      moveOldBackgrounds();
       partsCache = null; // older gardens: the tuindelen follow from the plants as well
       updateBackupBanner();
       renderList();
@@ -3372,7 +3449,8 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-36", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-37", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+      achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
@@ -3391,9 +3469,12 @@ Verzin niets: bij twijfel "gevonden": false.`;
     let added = 0, updated = 0;
     try {
       if (d.garden && typeof d.garden === "object") await setDoc(gardenDocRef, d.garden, { merge: true });
+      for (const b of Array.isArray(d.achtergronden) ? d.achtergronden : []) { // fix-37
+        if (b && b.partId && b.src) await setDoc(doc(plantsCol, BG_PREFIX + b.partId), { type: "achtergrond", partId: b.partId, src: b.src });
+      }
       for (const p of d.plants) {
         const { id, ...rest } = p || {};
-        if (!rest || typeof rest !== "object") continue;
+        if (!rest || typeof rest !== "object" || isBackgroundDoc(rest)) continue;
         if (id && plants.some(x => x.id === id)) { await updateDoc(doc(plantsCol, id), rest); updated++; }
         else { await addDoc(plantsCol, rest); added++; }
       }
