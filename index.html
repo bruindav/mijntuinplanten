@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-37 -->
+<!-- fix-38 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -218,6 +218,17 @@
   #editBar .acts .push{margin-left:auto;}
   /* Raster inkleuren (fix-33) */
   #colorLayer{position:absolute;left:0;top:0;pointer-events:none;}
+  /* Achtergrond kiezen en bewerken (fix-38) */
+  .part-bg{display:flex;align-items:center;gap:8px;margin:2px 0 4px;flex-wrap:wrap;font-size:0.76rem;color:#5b5b52;}
+  .part-bg img{width:38px;height:38px;object-fit:cover;border-radius:6px;border:1px solid var(--line);}
+  .part-bg button{padding:5px 10px;font-size:0.76rem;}
+  .bg-tip{font-size:0.74rem;color:#5b5b52;line-height:1.45;margin:0 0 10px;padding:8px 10px;background:var(--paper-dim);border-radius:8px;}
+  #bgPreviewWrap{display:flex;justify-content:center;align-items:center;background:var(--paper-dim);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:160px;}
+  #bgPreview{max-width:100%;max-height:46vh;display:block;}
+  #bgModal .seg{margin:10px 0 6px;}
+  #bgModal .bg-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:0.78rem;}
+  #bgModal input[type=range]{flex:1;min-width:140px;}
+  #bgInfo{font-size:0.74rem;color:#5b5b52;line-height:1.45;margin:4px 0 0;}
   .map-frame{position:relative;}
   .zoom-ctl{position:absolute;top:8px;right:8px;z-index:4;display:flex;flex-direction:column;gap:6px;}
   .zoom-ctl .zoom-btn{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--line);background:rgba(250,247,240,0.95);
@@ -694,11 +705,6 @@
       <div id="editBar" aria-live="polite"></div>
       <div id="colorLegend" aria-label="Kleuren in dit tuindeel"></div>
       <p class="map-note" id="noVakNote" style="display:none;"></p>
-      <p style="font-size:0.72rem;color:#8a8a78;margin-top:6px;">
-        Optioneel: <button class="btn-outline" id="uploadMapBtn" style="padding:4px 10px;font-size:0.72rem;">foto als achtergrond (referentie)</button>
-        <button class="btn-danger" id="removeMapBtn" type="button" style="display:none;padding:4px 10px;font-size:0.72rem;">achtergrond weghalen</button>
-        <input type="file" id="mapFileInput" accept="image/*" style="display:none;">
-      </p>
 
       <div class="wheel-card">
         <h3>Maandwiel</h3>
@@ -965,7 +971,9 @@
     <h2 class="display">Instellingen</h2>
     <div class="section-label" style="border-top:none;padding-top:0;margin-top:10px;">Tuindelen</div>
     <p style="font-size:0.76rem;color:#5b5b52;margin:0 0 8px;line-height:1.45;">Geef elk deel van je tuin een naam en een afmeting, bijvoorbeeld voortuin, border of moestuin. Elk tuindeel krijgt een raster van hokjes van 50 &times; 50 cm. De plantvakken teken je daarna op het tabblad Tuin met <b>Raster bewerken</b>.</p>
+    <p class="bg-tip"><b>Achtergrond:</b> leg een plattegrond of luchtfoto onder het raster, dan zie je de vorm van je tuin. Een scherpe luchtfoto haal je gratis uit de <b>PDOK Viewer</b> (via pdok.nl) met de kaartlaag <b>Luchtfoto</b>: zoom in op je tuin, maak een schermafbeelding en snijd die bij tot precies de rand van het tuindeel. De app kan de foto daarna ophelderen of er een tekening van maken.</p>
     <div id="partsEditor"></div>
+    <input type="file" id="mapFileInput" accept="image/*" style="display:none;">
     <button class="btn-outline" id="addPartBtn" type="button" style="width:100%;">+ Tuindeel toevoegen</button>
     <div class="section-label">Back-up</div>
     <div class="backup-row">
@@ -1001,18 +1009,39 @@
   </div>
 </div>
 
+<!-- Achtergrond bewerken (fix-38) -->
+<div class="modal-backdrop" id="bgModalBackdrop">
+  <div class="modal" id="bgModal">
+    <div class="close-row"><button id="closeBgModal" aria-label="Sluiten">&times;</button></div>
+    <h2 class="display" id="bgModalTitle">Achtergrond</h2>
+    <div id="bgPreviewWrap"><canvas id="bgPreview"></canvas></div>
+    <span class="seg" role="group" aria-label="Weergave">
+      <button type="button" data-bgmode="origineel">Origineel</button><button type="button" data-bgmode="verbeterd">Verbeterd</button><button type="button" data-bgmode="tekening">Tekening</button>
+    </span>
+    <div class="bg-row"><button class="btn-outline" type="button" id="bgRotateBtn">↻ Kwartslag draaien</button></div>
+    <div class="bg-row"><label for="bgOpacity">Zichtbaarheid</label><input type="range" id="bgOpacity" min="20" max="100" step="5"><span id="bgOpacityVal" class="mono"></span></div>
+    <p id="bgInfo"></p>
+    <div class="modal-actions">
+      <div style="flex:1;"></div>
+      <button class="btn-outline" id="cancelBgBtn" type="button">Annuleren</button>
+      <button class="btn-primary" id="saveBgBtn" type="button">Opslaan</button>
+    </div>
+  </div>
+</div>
+
 <!-- Help en privacy (fix-29) -->
 <div id="infoView" role="dialog" aria-modal="true" aria-labelledby="infoViewTitle">
   <div class="info-bar"><h2 class="display" id="infoViewTitle">Help</h2><button type="button" id="infoViewClose">Sluiten</button></div>
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-37</footer>
+<footer class="app-version mono">versie fix-38</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-38: achtergrond kiezen in Instellingen per tuindeel, met verbeteren (schaduw ophelderen), tekening maken, draaien en zichtbaarheid
   // fix-37: achtergrondfoto's apart opgeslagen (de tuin bleef anders te groot om kleuren op te slaan);
   //         per hokje: tikken kleurt, vinger even stilhouden en vegen kleurt meer, gewoon vegen schuift
   // fix-36: bij bewerken/inkleuren kun je verder schuiven, zodat ook de onderste hokjes boven het menu komen
@@ -1383,6 +1412,7 @@
   // fix-37: a background photo is kept in its own document ("achtergrond-<tuindeel>") in the plants collection,
   // so the garden document (tuindelen, vakken, kleuren) stays small. Older photos in the garden document are moved.
   let backgrounds = {}; // tuindeel id -> photo
+  let bgOpacityById = {}; // fix-38: tuindeel id -> 0.2-1
   let plantsLoaded = false, movingBackgrounds = false;
   const BG_PREFIX = "achtergrond-";
   const isBackgroundDoc = (d) => d && d.type === "achtergrond";
@@ -1554,6 +1584,12 @@
           <div class="field"><label>Breedte (m)</label><input type="number" class="part-w" min="0.5" max="${MAX_M}" step="0.5" inputmode="decimal" value="${escapeHtml(t._w)}"></div>
           <div class="field"><label>Diepte (m)</label><input type="number" class="part-d" min="0.5" max="${MAX_M}" step="0.5" inputmode="decimal" value="${escapeHtml(t._d)}"></div>
         </div>
+        <div class="part-bg">${(() => {
+          const saved = getParts().some(x => x.id === t.id), src = saved ? mapImageOf(t.id) : "";
+          if (!saved) return "Achtergrond: sla het tuindeel eerst op.";
+          return src ? `<img alt="" src="${escapeHtml(src)}"><button type="button" class="btn-outline" data-act="bgedit">Achtergrond bewerken</button><button type="button" class="btn-outline" data-act="bgnew">Andere foto</button><button type="button" class="btn-danger" data-act="bgdel">Weghalen</button>`
+            : `<button type="button" class="btn-outline" data-act="bgnew">Achtergrond kiezen</button>`;
+        })()}</div>
         <div class="part-meta">${t.vakken.length} plantvak${t.vakken.length === 1 ? "" : "ken"} · ${count} plant${count === 1 ? "" : "en"}</div>
         <div class="part-actions">
           <button type="button" class="btn-outline" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="Naar voren">↑</button>
@@ -1561,6 +1597,10 @@
           <button type="button" class="btn-danger" data-act="del">Verwijderen</button>
         </div>`;
       row.querySelector(".part-name").oninput = (e) => { t.name = e.target.value; };
+      const bgBtn = (act, fn) => { const b = row.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
+      bgBtn("bgnew", () => chooseBackground(t.id));
+      bgBtn("bgedit", () => editBackground(t.id).catch(() => toast("De achtergrond kon niet worden geladen")));
+      bgBtn("bgdel", () => removeBackground(t).then(() => setTimeout(renderPartsEditor, 100)));
       row.querySelector(".part-w").oninput = (e) => { t._w = e.target.value; };
       row.querySelector(".part-d").oninput = (e) => { t._d = e.target.value; };
       row.querySelector('[data-act="up"]').onclick = () => { draftParts.splice(i - 1, 0, draftParts.splice(i, 1)[0]); renderPartsEditor(); };
@@ -1630,27 +1670,10 @@
   };
 
   // ---------- Achtergrondfoto (per tuindeel) ----------
-  $("uploadMapBtn").onclick = () => $("mapFileInput").click();
-  $("mapFileInput").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const t = currentPart();
-    try {
-      const dataUrl = await fileToDataURL(file, 1400);
-      await setDoc(doc(plantsCol, BG_PREFIX + t.id), { type: "achtergrond", partId: t.id, src: dataUrl });
-      const clear = {};
-      if (gardenData["mapImage_" + t.id]) clear["mapImage_" + t.id] = "";
-      if (t.id === "voortuin" && gardenData.mapImageVoortuin) clear.mapImageVoortuin = "";
-      if (t.id === "achtertuin" && gardenData.mapImageAchtertuin) clear.mapImageAchtertuin = "";
-      if (Object.keys(clear).length) await setDoc(gardenDocRef, clear, { merge: true });
-      toast("Achtergrondfoto voor " + t.name + " opgeslagen");
-    } catch (err) { toast("Opslaan van de foto mislukt: " + err.message); }
-    e.target.value = ""; // fix-34: the same photo can be chosen again
-  };
-  // fix-34: remove the background photo of the shown tuindeel (also the one stored before fix-31).
-  $("removeMapBtn").onclick = async () => {
-    const t = currentPart();
-    if (!confirm(`De achtergrondfoto van ${t.name} weghalen? Je plantvakken en kleuren blijven staan.`)) return;
+  // ---------- Achtergrond per tuindeel (fix-38: in Instellingen, met verbeteren en tekening) ----------
+  let bgPartId = null, bgSource = null, bgMode = "verbeterd", bgRot = 0, bgCache = {};
+  async function removeBackground(t) {
+    if (!confirm(`De achtergrond van ${t.name} weghalen? Je plantvakken en kleuren blijven staan.`)) return;
     const upd = {};
     if (gardenData["mapImage_" + t.id]) upd["mapImage_" + t.id] = "";
     if (t.id === "voortuin" && gardenData.mapImageVoortuin) upd.mapImageVoortuin = "";
@@ -1658,10 +1681,233 @@
     try {
       if (backgrounds[t.id]) await deleteDoc(doc(plantsCol, BG_PREFIX + t.id));
       if (Object.keys(upd).length) await setDoc(gardenDocRef, upd, { merge: true });
-      toast("Achtergrondfoto weggehaald");
-    }
-    catch (err) { toast("Weghalen mislukt: " + err.message); }
+      toast("Achtergrond weggehaald");
+    } catch (err) { toast("Weghalen mislukt: " + err.message); }
+  }
+  function chooseBackground(partId) { bgPartId = partId; $("mapFileInput").click(); }
+  $("mapFileInput").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !bgPartId) return;
+    try {
+      const url = await fileToDataURL(file, 1400);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      openBgModal(bgPartId, img, true);
+    } catch { toast("Deze foto kon niet worden gelezen"); }
   };
+  async function editBackground(partId) {
+    const src = mapImageOf(partId);
+    if (!src) return chooseBackground(partId);
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = src; });
+    openBgModal(partId, img, false);
+  }
+  function openBgModal(partId, img, fresh) {
+    bgPartId = partId; bgSource = img; bgRot = 0; bgCache = {};
+    bgMode = fresh ? "verbeterd" : "origineel"; // an existing background is shown as it is stored
+    const t = partById(partId) || draftParts.find(x => x.id === partId);
+    $("bgModalTitle").textContent = "Achtergrond · " + (t ? t.name : "");
+    const op = Math.round((bgOpacityById[partId] || (fresh ? 0.7 : 0.4)) * 100);
+    $("bgOpacity").value = op; $("bgOpacityVal").textContent = op + "%";
+    $("bgModalBackdrop").classList.add("active");
+    renderBgPreview();
+  }
+  function closeBgModal() { $("bgModalBackdrop").classList.remove("active"); bgSource = null; bgCache = {}; }
+  $("closeBgModal").onclick = closeBgModal;
+  $("cancelBgBtn").onclick = closeBgModal;
+  document.querySelectorAll("[data-bgmode]").forEach(b => b.onclick = () => { bgMode = b.dataset.bgmode; renderBgPreview(); });
+  $("bgRotateBtn").onclick = () => { bgRot = (bgRot + 90) % 360; bgCache = {}; renderBgPreview(); };
+  $("bgOpacity").oninput = () => { $("bgOpacityVal").textContent = $("bgOpacity").value + "%"; drawBgPreview(); };
+  // The source drawn rotated on a canvas.
+  function bgRotated() {
+    const w0 = bgSource.naturalWidth, h0 = bgSource.naturalHeight, turn = bgRot % 180 !== 0;
+    const c = document.createElement("canvas");
+    c.width = turn ? h0 : w0; c.height = turn ? w0 : h0;
+    const ctx = c.getContext("2d");
+    ctx.translate(c.width / 2, c.height / 2); ctx.rotate(bgRot * Math.PI / 180);
+    ctx.drawImage(bgSource, -w0 / 2, -h0 / 2);
+    return c;
+  }
+  function bgResult(mode) {
+    if (bgCache[mode]) return bgCache[mode];
+    const c = bgRotated();
+    if (mode !== "origineel") {
+      const ctx = c.getContext("2d");
+      const id = ctx.getImageData(0, 0, c.width, c.height);
+      if (mode === "verbeterd") enhanceImage(id); else { enhanceImage(id); drawingFromImage(id); }
+      ctx.putImageData(id, 0, 0);
+    }
+    return (bgCache[mode] = c);
+  }
+  function renderBgPreview() {
+    document.querySelectorAll("[data-bgmode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.bgmode === bgMode)));
+    $("bgInfo").textContent = "Bezig…";
+    setTimeout(() => { // let the "bezig" text show before the work starts
+      try { drawBgPreview(); } catch (err) { $("bgInfo").textContent = "Bewerken mislukt: " + err.message; }
+    }, 30);
+  }
+  // Preview: the background at the chosen visibility on the app's paper colour.
+  function drawBgPreview() {
+    if (!bgSource) return;
+    const res = bgResult(bgMode);
+    const t = partById(bgPartId) || draftParts.find(x => x.id === bgPartId);
+    const pv = $("bgPreview");
+    const ratio = t ? t.cols / t.rows : res.width / res.height; // shown in the shape of the tuindeel, as in the app
+    const W = 600, Hh = Math.round(W / ratio);
+    pv.width = W; pv.height = Hh;
+    const ctx = pv.getContext("2d");
+    ctx.fillStyle = "#FAF7F0"; ctx.fillRect(0, 0, W, Hh);
+    ctx.globalAlpha = Number($("bgOpacity").value) / 100;
+    ctx.drawImage(res, 0, 0, W, Hh);
+    ctx.globalAlpha = 1;
+    const photoLand = res.width > res.height, partLand = t ? t.cols > t.rows : photoLand;
+    const fit = !t || Math.abs(Math.log((res.width / res.height) / (t.cols / t.rows))) < 0.25;
+    $("bgInfo").textContent = (t ? `Het tuindeel is ${fmtM(t.cols * CELL_M)} × ${fmtM(t.rows * CELL_M)} m; de foto wordt daarop uitgerekt. ` : "")
+      + (fit ? "De vorm past." : photoLand !== partLand ? "De foto ligt anders dan het tuindeel: draai hem een kwartslag." : "De vorm wijkt af; snijd de foto zo nodig bij tot de rand van het tuindeel.")
+      + (bgMode === "tekening" ? " Tekening: de foto vereenvoudigd tot vlakken met lijnen." : bgMode === "verbeterd" ? " Verbeterd: schaduw opgehelderd, kleuren en contrast versterkt." : "");
+  }
+  $("saveBgBtn").onclick = async () => {
+    if (!bgSource || !bgPartId) return;
+    const partId = bgPartId;
+    try {
+      const res = bgResult(bgMode);
+      const src = res.toDataURL("image/jpeg", 0.85);
+      const opacity = Number($("bgOpacity").value) / 100;
+      await setDoc(doc(plantsCol, BG_PREFIX + partId), { type: "achtergrond", partId, src, opacity });
+      const clear = {};
+      if (gardenData["mapImage_" + partId]) clear["mapImage_" + partId] = "";
+      if (partId === "voortuin" && gardenData.mapImageVoortuin) clear.mapImageVoortuin = "";
+      if (partId === "achtertuin" && gardenData.mapImageAchtertuin) clear.mapImageAchtertuin = "";
+      if (Object.keys(clear).length) await setDoc(gardenDocRef, clear, { merge: true });
+      closeBgModal();
+      toast("Achtergrond opgeslagen");
+      setTimeout(renderPartsEditor, 50);
+    } catch (err) { toast("Opslaan mislukt: " + err.message); }
+  };
+
+  // ---------- Foto ophelderen en tekening maken (fix-38) ----------
+  // Box blur of one channel (Float32Array w*h), edges clamped; two passes look like a soft Gaussian blur.
+  function boxBlur(src, w, h, r) {
+    if (r < 1) return src.slice();
+    const tmp = new Float32Array(w * h), out = new Float32Array(w * h), k = 2 * r + 1;
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      let s = 0;
+      for (let i = -r; i <= r; i++) s += src[row + Math.min(Math.max(i, 0), w - 1)];
+      for (let x = 0; x < w; x++) {
+        tmp[row + x] = s / k;
+        s += src[row + Math.min(x + r + 1, w - 1)] - src[row + Math.max(x - r, 0)];
+      }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let i = -r; i <= r; i++) s += tmp[Math.min(Math.max(i, 0), h - 1) * w + x];
+      for (let y = 0; y < h; y++) {
+        out[y * w + x] = s / k;
+        s += tmp[Math.min(y + r + 1, h - 1) * w + x] - tmp[Math.max(y - r, 0) * w + x];
+      }
+    }
+    return out;
+  }
+  const blur2 = (a, w, h, r) => boxBlur(boxBlur(a, w, h, r), w, h, r);
+  function splitRGB(id) {
+    const n = id.width * id.height, R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), d = id.data;
+    for (let i = 0; i < n; i++) { R[i] = d[4 * i] / 255; G[i] = d[4 * i + 1] / 255; B[i] = d[4 * i + 2] / 255; }
+    return [R, G, B];
+  }
+  function joinRGB(id, R, G, B) {
+    const d = id.data;
+    for (let i = 0; i < R.length; i++) {
+      d[4 * i] = clamp(R[i], 0, 1) * 255; d[4 * i + 1] = clamp(G[i], 0, 1) * 255; d[4 * i + 2] = clamp(B[i], 0, 1) * 255; d[4 * i + 3] = 255;
+    }
+  }
+  const lumOf = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  // Aerial photos have hard, bluish shadows (lit only by the sky). Find them, white-balance and lift them,
+  // then even out the light and add some contrast and colour.
+  function enhanceImage(id) {
+    const w = id.width, h = id.height, n = w * h;
+    const [R, G, B] = splitRGB(id);
+    const sR = blur2(R, w, h, 5), sG = blur2(G, w, h, 5), sB = blur2(B, w, h, 5);
+    let mask = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const L = lumOf(sR[i], sG[i], sB[i]);
+      mask[i] = clamp((0.30 - L) / 0.12, 0, 1) * clamp((sB[i] - sR[i] + 0.01) / 0.05, 0, 1);
+    }
+    mask = blur2(mask, w, h, 4);
+    let cnt = 0, mr = 0, mg = 0, mb = 0;
+    for (let i = 0; i < n; i++) if (mask[i] > 0.6) { cnt++; mr += R[i]; mg += G[i]; mb += B[i]; }
+    if (cnt > n * 0.02) {
+      const gr = clamp(0.45 / (mr / cnt + 1e-3), 1, 6), gg = clamp(0.45 / (mg / cnt + 1e-3), 1, 6), gb = clamp(0.45 / (mb / cnt + 1e-3), 1, 6);
+      for (let i = 0; i < n; i++) { const m = mask[i]; R[i] *= 1 + m * (gr - 1); G[i] *= 1 + m * (gg - 1); B[i] *= 1 + m * (gb - 1); }
+      // the lifted shadow is noisy: soften it a little
+      const bR = blur2(R, w, h, 1), bG = blur2(G, w, h, 1), bB = blur2(B, w, h, 1);
+      for (let i = 0; i < n; i++) {
+        const m = mask[i] * 0.7;
+        let r = R[i] * (1 - m) + bR[i] * m, g = G[i] * (1 - m) + bG[i] * m, b = B[i] * (1 - m) + bB[i] * m;
+        const l = lumOf(r, g, b), keep = 1 - mask[i] * 0.45; // less colour noise in the lifted shadow
+        R[i] = l + (r - l) * keep; G[i] = l + (g - l) * keep; B[i] = l + (b - l) * keep;
+      }
+    }
+    const L2 = new Float32Array(n);
+    for (let i = 0; i < n; i++) L2[i] = lumOf(R[i], G[i], B[i]);
+    const Lb = blur2(L2, w, h, Math.max(4, Math.round(Math.max(w, h) / 30)));
+    for (let i = 0; i < n; i++) {
+      const f = clamp(Math.pow(0.5 / (Lb[i] + 0.05), 0.3), 0.85, 1.5);
+      let r = (R[i] * f - 0.5) * 1.1 + 0.52, g = (G[i] * f - 0.5) * 1.1 + 0.52, b = (B[i] * f - 0.5) * 1.1 + 0.52;
+      const l = lumOf(r, g, b);
+      R[i] = l + (r - l) * 1.2; G[i] = l + (g - l) * 1.2; B[i] = l + (b - l) * 1.2;
+    }
+    joinRGB(id, R, G, B);
+  }
+  // A simple drawing: a few soft colours (k-means), small spots merged into their surroundings, thin lines between areas.
+  function drawingFromImage(id, k = 6) {
+    const w = id.width, h = id.height, n = w * h;
+    let [R, G, B] = splitRGB(id);
+    R = blur2(R, w, h, 3); G = blur2(G, w, h, 3); B = blur2(B, w, h, 3);
+    let seed = 12345;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const S = Math.min(5000, n), sample = new Float32Array(S * 3);
+    for (let i = 0; i < S; i++) { const j = Math.floor(rnd() * n); sample[3 * i] = R[j]; sample[3 * i + 1] = G[j]; sample[3 * i + 2] = B[j]; }
+    const cent = new Float32Array(k * 3);
+    for (let c = 0; c < k; c++) { const j = Math.floor((c + 0.5) * S / k); cent.set(sample.subarray(3 * j, 3 * j + 3), 3 * c); }
+    const nearest = (r, g, b) => {
+      let best = 0, bd = Infinity;
+      for (let c = 0; c < k; c++) { const dr = r - cent[3 * c], dg = g - cent[3 * c + 1], db = b - cent[3 * c + 2], d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = c; } }
+      return best;
+    };
+    for (let it = 0; it < 15; it++) {
+      const sum = new Float32Array(k * 3), num = new Float32Array(k);
+      for (let i = 0; i < S; i++) { const c = nearest(sample[3 * i], sample[3 * i + 1], sample[3 * i + 2]); num[c]++; sum[3 * c] += sample[3 * i]; sum[3 * c + 1] += sample[3 * i + 1]; sum[3 * c + 2] += sample[3 * i + 2]; }
+      for (let c = 0; c < k; c++) if (num[c]) for (let j = 0; j < 3; j++) cent[3 * c + j] = sum[3 * c + j] / num[c];
+    }
+    let lab = new Uint8Array(n);
+    for (let i = 0; i < n; i++) lab[i] = nearest(R[i], G[i], B[i]);
+    for (let round = 0; round < 3; round++) {
+      const best = new Float32Array(n), next = new Uint8Array(n);
+      for (let c = 0; c < k; c++) {
+        const ind = new Float32Array(n);
+        for (let i = 0; i < n; i++) ind[i] = lab[i] === c ? 1 : 0;
+        const v = boxBlur(ind, w, h, 3);
+        for (let i = 0; i < n; i++) if (v[i] > best[i]) { best[i] = v[i]; next[i] = c; }
+      }
+      lab = next;
+    }
+    const pal = [];
+    for (let c = 0; c < k; c++) {
+      let r = cent[3 * c], g = cent[3 * c + 1], b = cent[3 * c + 2];
+      const l = lumOf(r, g, b);
+      r = l + (r - l) * 1.7; g = l + (g - l) * 1.7; b = l + (b - l) * 1.7;
+      pal.push([r * 0.72 + 0.98 * 0.28, g * 0.72 + 0.97 * 0.28, b * 0.72 + 0.93 * 0.28]);
+    }
+    const ink = [0.33, 0.27, 0.21];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, p = pal[lab[i]];
+      const edge = (x + 1 < w && lab[i + 1] !== lab[i]) || (y + 1 < h && lab[i + w] !== lab[i]);
+      R[i] = edge ? p[0] * 0.4 + ink[0] * 0.6 : p[0]; G[i] = edge ? p[1] * 0.4 + ink[1] * 0.6 : p[1]; B[i] = edge ? p[2] * 0.4 + ink[2] * 0.6 : p[2];
+    }
+    joinRGB(id, R, G, B);
+  }
 
   function listenGarden() {
     onSnapshot(gardenDocRef, snap => {
@@ -1700,8 +1946,7 @@
     const img = $("mapImg");
     const src = mapImageOf(t.id);
     if (src) { img.src = src; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
-    $("removeMapBtn").style.display = src ? "" : "none";
-    $("uploadMapBtn").textContent = src ? "andere foto kiezen" : "foto als achtergrond (referentie)";
+    img.style.opacity = String(bgOpacityById[t.id] || 0.4); // fix-38
     t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
       const inVak = plantsInVak(t.id, v.id);
       const wpx = v.w * cs, hpx = v.h * cs;
@@ -2270,7 +2515,8 @@
     onSnapshot(plantsCol, snap => {
       const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       backgrounds = {};
-      all.filter(isBackgroundDoc).forEach(b => { if (b.src) backgrounds[b.partId] = b.src; });
+      bgOpacityById = {};
+      all.filter(isBackgroundDoc).forEach(b => { if (b.src) { backgrounds[b.partId] = b.src; if (b.opacity) bgOpacityById[b.partId] = b.opacity; } });
       plants = all.filter(d => !isBackgroundDoc(d)); // fix-37
       plantsLoaded = true;
       moveOldBackgrounds();
@@ -3449,8 +3695,8 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-37", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
-      achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-38", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+      achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
@@ -3470,7 +3716,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     try {
       if (d.garden && typeof d.garden === "object") await setDoc(gardenDocRef, d.garden, { merge: true });
       for (const b of Array.isArray(d.achtergronden) ? d.achtergronden : []) { // fix-37
-        if (b && b.partId && b.src) await setDoc(doc(plantsCol, BG_PREFIX + b.partId), { type: "achtergrond", partId: b.partId, src: b.src });
+        if (b && b.partId && b.src) await setDoc(doc(plantsCol, BG_PREFIX + b.partId), { type: "achtergrond", partId: b.partId, src: b.src, opacity: b.opacity || null });
       }
       for (const p of d.plants) {
         const { id, ...rest } = p || {};
@@ -3528,6 +3774,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
   function closeTopWindow() {
     const open = (id) => $(id).classList.contains("active");
     if (open("infoView")) { closeInfoView(); return true; }
+    if (open("bgModalBackdrop")) { closeBgModal(); return true; }
     if (open("lightbox")) { closeLightbox(); return true; }
     if (open("careModalBackdrop")) { closeCareModal(); return true; }
     if (open("vakModalBackdrop")) { closeVakModal(); return true; }
