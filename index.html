@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-32 -->
+<!-- fix-33 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -216,6 +216,28 @@
     padding:11px 13px;border:1px solid var(--ochre);background:#FBF5E6;border-radius:12px;font-size:0.82rem;line-height:1.45;
     box-shadow:0 6px 24px rgba(34,40,31,0.28);}
   #editBar .acts .push{margin-left:auto;}
+  /* Raster inkleuren (fix-33) */
+  #colorLayer{position:absolute;left:0;top:0;pointer-events:none;}
+  .map-frame{position:relative;}
+  .zoom-ctl{position:absolute;top:8px;right:8px;z-index:4;display:flex;flex-direction:column;gap:6px;}
+  .zoom-ctl .zoom-btn{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--line);background:rgba(250,247,240,0.95);
+    color:var(--moss);font-size:1.25rem;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(34,40,31,0.18);}
+  #vakGrid.painting{cursor:crosshair;}
+  #vakGrid.painting.paint-cells{touch-action:none;}
+  #vakGrid.painting .vak{pointer-events:none;opacity:0.55;background:rgba(255,255,255,0.6);border-style:solid;align-items:center;justify-content:center;padding:0;}
+  #vakGrid.painting .vak .vak-label{position:static;}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .swatch{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:0.76rem;cursor:pointer;color:var(--ink);}
+  .swatch i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid rgba(0,0,0,0.15);}
+  .swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);font-weight:600;}
+  .swatch.gum i{background:repeating-linear-gradient(45deg,#fff 0 3px,#ddd 3px 6px);}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:none;background:#fff;padding:5px 10px;font:inherit;font-size:0.76rem;cursor:pointer;color:var(--ink);}
+  .seg button[aria-pressed="true"]{background:var(--moss);color:var(--paper);}
+  #colorLegend{display:none;flex-wrap:wrap;gap:10px;margin:6px 0 0;font-size:0.72rem;color:#5b5b52;}
+  #colorLegend span{display:inline-flex;align-items:center;gap:5px;}
+  #colorLegend i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,0.12);}
+  #vakPicker canvas{position:absolute;left:0;top:0;pointer-events:none;}
   body.grid-editing{padding-bottom:150px;}
   body.grid-editing .toast{bottom:calc(var(--edit-bar-h, 110px) + 24px);}
   #editBar .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;}
@@ -631,21 +653,27 @@
       <div class="zone-tabs" id="partTabs" role="tablist" aria-label="Tuindelen"></div>
       <div class="grid-tools">
         <button class="btn-outline" id="editGridBtn" type="button">Raster bewerken</button>
+        <button class="btn-outline" id="paintGridBtn" type="button">Raster inkleuren</button>
         <button class="btn-outline" id="partsManageBtn" type="button">Tuindelen</button>
-        <span class="spacer"></span>
-        <button class="btn-outline zoom-btn" id="zoomOutBtn" type="button" aria-label="Uitzoomen" title="Uitzoomen">&minus;</button>
-        <button class="btn-outline zoom-btn" id="zoomInBtn" type="button" aria-label="Inzoomen" title="Inzoomen">+</button>
       </div>
 
       <p class="map-note" id="dimInfo" style="margin:0 0 8px;"></p>
 
+      <div class="map-frame">
+        <div class="zoom-ctl"><!-- fix-33: zoomknoppen op de kaart -->
+          <button class="zoom-btn" id="zoomInBtn" type="button" aria-label="Inzoomen" title="Inzoomen">+</button>
+          <button class="zoom-btn" id="zoomOutBtn" type="button" aria-label="Uitzoomen" title="Uitzoomen">&minus;</button>
+        </div>
       <div id="mapWrap">
         <div id="vakStage">
           <img id="mapImg" alt="">
+          <canvas id="colorLayer" aria-hidden="true"></canvas>
           <div id="vakGrid"></div>
         </div>
       </div>
+      </div>
       <div id="editBar" aria-live="polite"></div>
+      <div id="colorLegend" aria-label="Kleuren in dit tuindeel"></div>
       <p class="map-note" id="noVakNote" style="display:none;"></p>
       <p style="font-size:0.72rem;color:#8a8a78;margin-top:6px;">
         Optioneel: <button class="btn-outline" id="uploadMapBtn" style="padding:4px 10px;font-size:0.72rem;">foto als achtergrond (referentie)</button>
@@ -957,12 +985,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-32</footer>
+<footer class="app-version mono">versie fix-33</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-33: raster inkleuren (gras, terras, pad, water, heg, gebouw)
   // fix-32: actiemenu van Raster bewerken zweeft onderaan; Opslaan in Instellingen blijft in beeld
   // fix-31: tuindelen met een eigen naam, elk op een raster van 50 x 50 cm waarop je plantvakken tekent
   // fix-29: helppagina en privacyverklaring met disclaimer, te openen vanaf het startscherm en uit Instellingen
@@ -1015,19 +1044,29 @@
   // Without an account the garden lives on this device (IndexedDB), never in the shared Firebase database.
   const LOCAL = !DEMO && savedMode === "local";
   const MODE = DEMO ? "demo" : LOCAL ? "lokaal" : "cloud";
+  // fix-33: colours for the demo garden, as rectangles { c, r, w, h, k }.
+  const demoColors = (rects) => {
+    const out = {};
+    rects.forEach(({ c, r, w, h, k }) => { for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) out[x + ":" + y] = k; });
+    return out;
+  };
   const DEMO_DATA = {
     // fix-31: three tuindelen on a grid of 50 cm; the vak ids are kept from the earlier demo.
     garden: { parts: [
       { id: "voortuin", name: "Voortuin", cols: 12, rows: 8, vakken: [
         { id: "A1", n: 1, c: 0, r: 0, w: 4, h: 2 }, { id: "B1", n: 2, c: 4, r: 0, w: 4, h: 2 }, { id: "C1", n: 3, c: 8, r: 0, w: 4, h: 2 },
         { id: "vleeg1", n: 4, c: 0, r: 2, w: 2, h: 2 }, { id: "B2", n: 5, c: 4, r: 4, w: 3, h: 2 },
-        { id: "A2", n: 6, c: 0, r: 5, w: 2, h: 3 }, { id: "C2", n: 7, c: 9, r: 5, w: 3, h: 3 } ] },
+        { id: "A2", n: 6, c: 0, r: 5, w: 2, h: 3 }, { id: "C2", n: 7, c: 9, r: 5, w: 3, h: 3 } ],
+        colors: demoColors([{ c: 0, r: 2, w: 12, h: 6, k: "gras" }, { c: 7, r: 2, w: 2, h: 6, k: "pad" }]) },
       { id: "achtertuin", name: "Achtertuin", cols: 16, rows: 24, vakken: [
         { id: "D1", n: 1, c: 12, r: 0, w: 4, h: 1 }, { id: "A1", n: 2, c: 1, r: 1, w: 3, h: 3 }, { id: "D2", n: 3, c: 12, r: 3, w: 3, h: 3 },
         { id: "A3", n: 4, c: 0, r: 6, w: 1, h: 4 }, { id: "C3", n: 5, c: 8, r: 7, w: 2, h: 2 }, { id: "A4", n: 6, c: 0, r: 11, w: 1, h: 4 },
-        { id: "vleeg2", n: 7, c: 11, r: 12, w: 4, h: 4 }, { id: "B6", n: 8, c: 4, r: 20, w: 4, h: 2 } ] },
+        { id: "vleeg2", n: 7, c: 11, r: 12, w: 4, h: 4 }, { id: "B6", n: 8, c: 4, r: 20, w: 4, h: 2 } ],
+        colors: demoColors([{ c: 0, r: 0, w: 16, h: 19, k: "gras" }, { c: 0, r: 19, w: 16, h: 5, k: "terras" },
+          { c: 9, r: 15, w: 1, h: 4, k: "pad" }, { c: 2, r: 15, w: 3, h: 2, k: "water" }, { c: 15, r: 0, w: 1, h: 19, k: "heg" }]) },
       { id: "moestuin", name: "Moestuin achter de schuur", cols: 8, rows: 6, vakken: [
-        { id: "M1", n: 1, c: 0, r: 0, w: 8, h: 2 }, { id: "M2", n: 2, c: 0, r: 4, w: 8, h: 2 }, { id: "M3", n: 3, c: 6, r: 2, w: 2, h: 2 } ] },
+        { id: "M1", n: 1, c: 0, r: 0, w: 8, h: 2 }, { id: "M2", n: 2, c: 0, r: 4, w: 8, h: 2 }, { id: "M3", n: 3, c: 6, r: 2, w: 2, h: 2 } ],
+        colors: demoColors([{ c: 0, r: 2, w: 6, h: 2, k: "pad" }]) },
     ] },
     plants: [
       { id: "demo01", name: "Hortensia", latin: "Hydrangea arborescens", variety: "Annabelle, wit", category: "Struik", zone: "voortuin", vak: "A1", plantedDate: "2021-04-17",
@@ -1197,6 +1236,16 @@
   let editVakId = null; // vak selected while editing
   let redrawing = false;
   const zoomByPart = {};
+  // Raster inkleuren (fix-33): per tuindeel colors: { "kolom:rij": kleur }.
+  const PAINTS = [
+    { key: "gras", label: "Gras", color: "#A9CC88" },
+    { key: "terras", label: "Terras", color: "#C2BDB3" },
+    { key: "pad", label: "Pad / grind", color: "#E0D2AC" },
+    { key: "water", label: "Water", color: "#9CCBE6" },
+    { key: "heg", label: "Heg", color: "#6E9764" },
+    { key: "gebouw", label: "Schuur / gebouw", color: "#A38E7B" },
+  ];
+  let gridPaint = false, paintKey = "gras", paintShape = "vlak", paintCorner = null;
 
   const $ = (id) => document.getElementById(id);
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
@@ -1556,6 +1605,10 @@
     stage.style.height = t.rows * cs + "px";
     grid.style.setProperty("--cs", cs + "px");
     grid.classList.toggle("editing", gridEdit);
+    grid.classList.toggle("painting", gridPaint);
+    grid.classList.toggle("paint-cells", gridPaint && paintShape === "hokje");
+    drawColors($("colorLayer"), t, cs);
+    renderColorLegend(t);
     grid.innerHTML = "";
     const img = $("mapImg");
     const src = mapImageOf(t.id);
@@ -1572,7 +1625,7 @@
       el.title = `Vak ${v.n} — ${vakSize(v)}` + (inVak.length ? " — " + inVak.map(p => p.name || "Naamloos").join(", ") : " — leeg");
       el.setAttribute("aria-label", el.title);
       let html;
-      if (gridEdit) html = `<span class="vak-label mono">${v.n}</span>`;
+      if (gridEdit || gridPaint) html = `<span class="vak-label mono">${v.n}</span>`;
       else if (!inVak.length) html = `<span class="vak-label mono">${v.n}</span><span class="vak-plus" aria-hidden="true">+</span>`;
       else if (compact) {
         const lit = selectedMonth !== null && inVak.some(p => { const st = monthStatus(p); return st.blooming || st.pruning; });
@@ -1618,14 +1671,118 @@
   window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderGrid, 150); });
 
   // Raster bewerken: tap two corners to draw a plantvak, tap a vak to change or delete it.
-  function setGridEdit(on) {
-    gridEdit = on;
-    editCorner = null; hoverCell = null; editVakId = null; redrawing = false;
-    $("editGridBtn").textContent = on ? "Klaar" : "Raster bewerken";
-    $("editGridBtn").className = on ? "btn-primary" : "btn-outline";
+  function setGridModes(edit, paint) {
+    gridEdit = edit; gridPaint = paint;
+    editCorner = null; hoverCell = null; editVakId = null; redrawing = false; paintCorner = null;
+    $("editGridBtn").textContent = edit ? "Klaar" : "Raster bewerken";
+    $("editGridBtn").className = edit ? "btn-primary" : "btn-outline";
+    $("paintGridBtn").textContent = paint ? "Klaar" : "Raster inkleuren";
+    $("paintGridBtn").className = paint ? "btn-primary" : "btn-outline";
     renderGrid();
   }
+  const setGridEdit = (on) => setGridModes(on, false); // off also ends inkleuren
+  const setGridPaint = (on) => setGridModes(false, on);
   $("editGridBtn").onclick = () => setGridEdit(!gridEdit);
+  $("paintGridBtn").onclick = () => setGridPaint(!gridPaint);
+
+  // ---------- Raster inkleuren (fix-33) ----------
+  const paintOf = (key) => PAINTS.find(x => x.key === key);
+  function drawColors(canvas, t, cs) {
+    const w = t.cols * cs, h = t.rows * cs;
+    // Keep the canvas within what browsers can draw, also when zoomed in on a large tuindeel.
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 8000 / w, 8000 / h));
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const map = t.colors || {};
+    for (const k in map) {
+      const pt = paintOf(map[k]);
+      if (!pt) continue;
+      const [c, r] = k.split(":").map(Number);
+      if (!(c < t.cols && r < t.rows)) continue;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(c * cs, r * cs, cs, cs);
+    }
+  }
+  function renderColorLegend(t) {
+    const used = new Set(Object.values(t.colors || {}));
+    const box = $("colorLegend");
+    const list = PAINTS.filter(x => used.has(x.key));
+    box.style.display = list.length ? "flex" : "none";
+    box.innerHTML = list.map(x => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join("");
+  }
+  async function applyPaint(cells) {
+    if (!cells.length) return;
+    const parts = cloneParts();
+    const t = parts.find(x => x.id === currentPart().id);
+    const colors = { ...(t.colors || {}) };
+    cells.forEach(({ c, r }) => { if (paintKey === "gum") delete colors[c + ":" + r]; else colors[c + ":" + r] = paintKey; });
+    t.colors = colors;
+    try { await saveParts(parts); }
+    catch (err) { toast("Opslaan mislukt: " + err.message); renderGrid(); }
+  }
+  function rectCells(r) {
+    const out = [];
+    for (let y = r.r; y < r.r + r.h; y++) for (let x = r.c; x < r.c + r.w; x++) out.push({ c: x, r: y });
+    return out;
+  }
+  function paintTapCell(cell) {
+    if (!paintCorner) { paintCorner = cell; hoverCell = cell; renderGrid(); return; }
+    const rect = cornerRect(paintCorner, cell);
+    paintCorner = null; hoverCell = null;
+    applyPaint(rectCells(rect));
+    renderGrid();
+  }
+  // Per hokje: tap or swipe over hokjes; the colour shows at once and is saved when the finger is lifted.
+  $("vakGrid").addEventListener("pointerdown", (e) => {
+    if (!gridPaint || paintShape !== "hokje" || e.button) return;
+    e.preventDefault();
+    const t = currentPart();
+    const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
+    const ctx = $("colorLayer").getContext("2d");
+    const seen = new Map();
+    const paintAt = (ev) => {
+      const cell = cellAt(ev);
+      if (!cell || seen.has(cell.c + ":" + cell.r)) return;
+      seen.set(cell.c + ":" + cell.r, cell);
+      if (paintKey === "gum") ctx.clearRect(cell.c * cs, cell.r * cs, cs, cs);
+      else { ctx.fillStyle = paintOf(paintKey).color; ctx.fillRect(cell.c * cs, cell.r * cs, cs, cs); }
+    };
+    paintAt(e);
+    const grid = $("vakGrid");
+    try { grid.setPointerCapture(e.pointerId); } catch {}
+    const move = (ev) => paintAt(ev);
+    const up = () => {
+      grid.removeEventListener("pointermove", move);
+      grid.removeEventListener("pointerup", up);
+      grid.removeEventListener("pointercancel", up);
+      applyPaint([...seen.values()]);
+    };
+    grid.addEventListener("pointermove", move);
+    grid.addEventListener("pointerup", up);
+    grid.addEventListener("pointercancel", up);
+  });
+  function renderPaintBar(bar, done) {
+    const sw = PAINTS.map(x => `<button type="button" class="swatch" data-paint="${x.key}" aria-pressed="${paintKey === x.key}"><i style="background:${x.color}"></i>${x.label}</button>`).join("")
+      + `<button type="button" class="swatch gum" data-paint="gum" aria-pressed="${paintKey === "gum"}"><i></i>Gum</button>`;
+    const how = paintCorner
+      ? "Tik nu de <b>tweede hoek</b> aan. Tik hetzelfde hokje nog eens om alleen dat hokje te kleuren."
+      : paintShape === "vlak" ? "Kies een kleur en tik twee hokjes aan als hoeken van een vlak."
+      : "Kies een kleur en tik of veeg over de hokjes. Verschuiven van het raster kan dan niet; zoom zo nodig uit of kies Vlak.";
+    bar.innerHTML = `<b>Raster inkleuren</b> · ${how}
+      <div class="swatches">${sw}</div>
+      <div class="acts"><span class="seg"><button type="button" data-shape="vlak" aria-pressed="${paintShape === "vlak"}">Vlak</button><button type="button" data-shape="hokje" aria-pressed="${paintShape === "hokje"}">Per hokje</button></span>
+        ${paintCorner ? '<button type="button" class="btn-outline" data-act="cancel">Annuleren</button>' : ""}${done}</div>`;
+    bar.querySelectorAll("[data-paint]").forEach(b => b.onclick = () => { paintKey = b.dataset.paint; renderGrid(); });
+    bar.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => { paintShape = b.dataset.shape; paintCorner = null; hoverCell = null; renderGrid(); });
+    bar.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+      if (b.dataset.act === "done") { setGridPaint(false); return; }
+      paintCorner = null; hoverCell = null; renderGrid();
+    });
+    document.body.style.setProperty("--edit-bar-h", bar.offsetHeight + "px");
+  }
   function cellAt(e) {
     const t = currentPart();
     const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
@@ -1634,12 +1791,13 @@
     return c >= 0 && r >= 0 && c < t.cols && r < t.rows ? { c, r } : null;
   }
   $("vakGrid").addEventListener("click", (e) => {
+    if (gridPaint) { if (paintShape === "vlak") { const cell = cellAt(e); if (cell) paintTapCell(cell); } return; }
     if (!gridEdit || e.target.closest(".vak")) return;
     const cell = cellAt(e);
     if (cell) editTapCell(cell);
   });
   $("vakGrid").addEventListener("pointermove", (e) => {
-    if (!gridEdit || !editCorner || e.pointerType !== "mouse") return;
+    if (!(gridEdit ? editCorner : gridPaint && paintCorner) || e.pointerType !== "mouse") return;
     const cell = cellAt(e);
     if (cell) { hoverCell = cell; updatePreview(); }
   });
@@ -1649,9 +1807,10 @@
   function updatePreview() {
     const pv = $("drawPreview");
     if (!pv) return;
-    if (!gridEdit || !editCorner) { pv.style.display = "none"; return; }
+    const corner = gridEdit ? editCorner : gridPaint ? paintCorner : null;
+    if (!corner) { pv.style.display = "none"; return; }
     const cs = parseFloat($("vakGrid").style.getPropertyValue("--cs")) || 20;
-    const r = cornerRect(editCorner, hoverCell || editCorner);
+    const r = cornerRect(corner, hoverCell || corner);
     Object.assign(pv.style, { display: "block", left: r.c * cs + "px", top: r.r * cs + "px", width: r.w * cs + "px", height: r.h * cs + "px" });
   }
   function editTapCell(cell) {
@@ -1710,10 +1869,11 @@
   }
   function renderEditBar() {
     const bar = $("editBar");
-    document.body.classList.toggle("grid-editing", gridEdit);
-    if (!gridEdit) { bar.style.display = "none"; bar.innerHTML = ""; return; }
+    document.body.classList.toggle("grid-editing", gridEdit || gridPaint);
+    if (!gridEdit && !gridPaint) { bar.style.display = "none"; bar.innerHTML = ""; return; }
     bar.style.display = "block";
     const done = '<button type="button" class="btn-primary push" data-act="done">Klaar</button>';
+    if (gridPaint) { renderPaintBar(bar, done); return; }
     const t = currentPart();
     const v = t.vakken.find(x => x.id === editVakId);
     if (editCorner) {
@@ -1893,6 +2053,11 @@
     picker.style.height = t.rows * cs + "px";
     picker.style.setProperty("--cs", cs + "px");
     picker.innerHTML = "";
+    if (t.colors && Object.keys(t.colors).length) { // fix-33: kleuren als oriëntatie
+      const cv = document.createElement("canvas");
+      picker.appendChild(cv);
+      drawColors(cv, t, cs);
+    }
     t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
       const n = plants.filter(p => p.id !== currentEditId && plantPart(p).id === t.id && plantVakId(p) === v.id).length;
       const b = document.createElement("button");
@@ -3107,7 +3272,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-32", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-33", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
@@ -3187,7 +3352,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     if (open("vakModalBackdrop")) { closeVakModal(); return true; }
     if (open("settingsModalBackdrop")) { $("settingsModalBackdrop").classList.remove("active"); return true; }
     if (open("plantModalBackdrop")) { closePlantModal(); return true; }
-    if (gridEdit) { setGridEdit(false); return true; }
+    if (gridEdit || gridPaint) { setGridEdit(false); return true; }
     if (currentTab !== "tuin") { showTab("tuin"); return true; } // back from another tab goes to Tuin first
     return false;
   }
