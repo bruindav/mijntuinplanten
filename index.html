@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-34 -->
+<!-- fix-36 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -238,7 +238,15 @@
   #colorLegend span{display:inline-flex;align-items:center;gap:5px;}
   #colorLegend i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,0.12);}
   #vakPicker canvas{position:absolute;left:0;top:0;pointer-events:none;}
-  body.grid-editing{padding-bottom:150px;}
+  /* fix-36: extra schuifruimte zo hoog als het menu, op de pagina en in het raster zelf */
+  body.grid-editing{padding-bottom:calc(var(--edit-bar-h, 150px) + 24px);}
+  body.grid-editing #mapWrap::after{content:"";display:block;height:calc(var(--edit-bar-h, 150px) + 12px);}
+  @media (max-width:520px){
+    #editBar{padding:9px 11px;font-size:0.76rem;}
+    #editBar .swatches{gap:5px;margin-top:6px;}
+    #editBar .swatch{padding:4px 8px;font-size:0.72rem;}
+    #editBar .acts{margin-top:6px;}
+  }
   body.grid-editing .toast{bottom:calc(var(--edit-bar-h, 110px) + 24px);}
   #editBar .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;}
   #editBar .acts button{padding:5px 11px;font-size:0.76rem;}
@@ -986,12 +994,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-34</footer>
+<footer class="app-version mono">versie fix-36</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-36: bij bewerken/inkleuren kun je verder schuiven, zodat ook de onderste hokjes boven het menu komen
   // fix-34: achtergrondfoto van een tuindeel weghalen
   // fix-33: raster inkleuren (gras, terras, pad, water, heg, gebouw)
   // fix-32: actiemenu van Raster bewerken zweeft onderaan; Opslaan in Instellingen blijft in beeld
@@ -3287,7 +3296,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-34", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-36", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
