@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-34 -->
+<!-- fix-35 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -556,6 +556,18 @@
   .sug-head{display:flex;justify-content:space-between;align-items:center;gap:8px;}
   .sug-head .nm{flex:1;min-width:0;}
   .sug-head button{padding:4px 10px;font-size:0.74rem;}
+  /* Foto's per plant (fix-35) */
+  .photo-slots{display:flex;gap:10px;flex-wrap:wrap;}
+  .photo-slot{width:100px;display:flex;flex-direction:column;gap:4px;}
+  .photo-slot img{width:100px;height:100px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--paper-dim);}
+  .photo-slot select{font:inherit;font-size:0.72rem;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:#fff;}
+  .photo-slot .ps-acts{display:flex;gap:4px;align-items:center;}
+  .photo-slot .ps-acts button{font:inherit;font-size:0.68rem;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;color:var(--ink);}
+  .photo-slot .ps-acts .ps-del{margin-left:auto;color:var(--danger, #A8462F);}
+  .photo-slot .main-badge{font-size:0.66rem;color:var(--moss);font-weight:600;}
+  .photo-add{width:100px;height:100px;box-sizing:border-box;border:1.5px dashed var(--leaf);border-radius:8px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:6px;}
+  .photo-add button{font-size:0.72rem;padding:6px 4px;}
+  #idUses{font-size:0.74rem;color:#5b5b52;margin:0 0 6px;line-height:1.4;}
   .sug-photos{display:flex;gap:6px;margin-top:7px;overflow-x:auto;min-height:64px;align-items:center;}
   .sug-photos img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex-shrink:0;cursor:zoom-in;background:var(--paper-dim);}
   .sug-photos .none{font-size:0.72rem;color:#8a8a78;}
@@ -746,9 +758,10 @@
     </div>
     <div class="field"><label>Geplant op</label><input type="date" id="plantDate"></div>
     <div class="field">
-      <label>Foto</label>
-      <input type="file" id="plantPhotoInput" accept="image/*">
-      <img id="plantPhotoPreview" style="max-width:80px;border-radius:8px;margin-top:6px;display:none;">
+      <label>Foto's <span style="font-weight:400;color:#8a8a78;">(maximaal 3, bijvoorbeeld in verschillende seizoenen)</span></label>
+      <div class="photo-slots" id="photoSlots"></div>
+      <input type="file" id="plantPhotoCamera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="plantPhotoInput" accept="image/*" hidden>
     </div>
 
       <div class="ptab-sub">Plant zoeken</div>
@@ -763,6 +776,7 @@
           <option value="obsidentify">ObsIdentify (Naturalis)</option>
         </select>
       </div>
+      <p id="idUses"></p>
       <div class="row">
         <img id="idPreview">
         <input type="file" id="idPhotoInput" accept="image/*">
@@ -986,12 +1000,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-34</footer>
+<footer class="app-version mono">versie fix-35</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-35: tot 3 foto's per plant met seizoen, direct een foto maken, herkennen met alle foto's
   // fix-34: achtergrondfoto van een tuindeel weghalen
   // fix-33: raster inkleuren (gras, terras, pad, water, heg, gebouw)
   // fix-32: actiemenu van Raster bewerken zweeft onderaan; Opslaan in Instellingen blijft in beeld
@@ -2342,11 +2357,11 @@
     $("bloomEnd").value = plant?.bloomEnd ?? "";
     Array.from($("pruneMonths").options).forEach(o => o.selected = (plant?.pruneMonths || []).includes(Number(o.value)));
     Array.from($("fertMonths").options).forEach(o => o.selected = (plant?.fertilizeMonths || []).includes(Number(o.value)));
-    const preview = $("plantPhotoPreview");
-    if (plant?.photo) { preview.src = plant.photo; preview.style.display = "block"; } else { preview.removeAttribute("src"); preview.style.display = "none"; }
     $("plantPhotoInput").value = "";
     $("idPhotoInput").value = "";
     idPhotoDataUrl = null;
+    plantPhotos = photosOf(plant).map(ph => ({ ...ph }));
+    renderPhotoSlots();
     $("idPreview").style.display = "none";
     $("idResults").innerHTML = "";
     $("idStatus").textContent = "";
@@ -2366,13 +2381,58 @@
   $("cancelPlantBtn").onclick = closePlantModal;
   $("addPlantBtn").onclick = () => openPlantModal(null);
 
-  $("plantPhotoInput").onchange = async (e) => {
-    const file = e.target.files[0];
+  // ---------- Foto's per plant (fix-35) ----------
+  // A plant keeps photos: [{ src, season }] (at most 3); photo = the first one, used for lists and older versions.
+  const MAX_PHOTOS = 3;
+  const SEASONS = [["lente", "Lente"], ["zomer", "Zomer"], ["herfst", "Herfst"], ["winter", "Winter"]];
+  let plantPhotos = [];
+  const seasonOf = (d) => { const m = d.getMonth(); return m >= 2 && m <= 4 ? "lente" : m >= 5 && m <= 7 ? "zomer" : m >= 8 && m <= 10 ? "herfst" : "winter"; };
+  function photosOf(p) {
+    if (Array.isArray(p?.photos) && p.photos.some(ph => ph && ph.src)) return p.photos.filter(ph => ph && ph.src).slice(0, MAX_PHOTOS);
+    return p?.photo ? [{ src: p.photo, season: "" }] : [];
+  }
+  function renderPhotoSlots() {
+    const box = $("photoSlots");
+    box.innerHTML = "";
+    plantPhotos.forEach((ph, i) => {
+      const slot = document.createElement("div");
+      slot.className = "photo-slot";
+      slot.innerHTML = `<img alt="Foto ${i + 1}">
+        <select aria-label="Seizoen van foto ${i + 1}"><option value="">Seizoen?</option>${SEASONS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+        <div class="ps-acts">${i === 0 ? '<span class="main-badge">Hoofdfoto</span>' : '<button type="button" data-act="main" title="Als hoofdfoto gebruiken in lijst en kalender">Hoofdfoto</button>'}<button type="button" class="ps-del" data-act="del" aria-label="Foto ${i + 1} weghalen" title="Foto weghalen">✕</button></div>`;
+      slot.querySelector("img").src = ph.src;
+      const sel = slot.querySelector("select");
+      sel.value = ph.season || "";
+      sel.onchange = () => { ph.season = sel.value; };
+      slot.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+        if (b.dataset.act === "main") plantPhotos.unshift(plantPhotos.splice(i, 1)[0]);
+        else plantPhotos.splice(i, 1);
+        renderPhotoSlots();
+      });
+      box.appendChild(slot);
+    });
+    if (plantPhotos.length < MAX_PHOTOS) {
+      const add = document.createElement("div");
+      add.className = "photo-add";
+      add.innerHTML = '<button type="button" class="btn-outline" data-act="camera">📷 Maak foto</button><button type="button" class="btn-outline" data-act="pick">Kies foto</button>';
+      add.querySelector('[data-act="camera"]').onclick = () => $("plantPhotoCamera").click();
+      add.querySelector('[data-act="pick"]').onclick = () => $("plantPhotoInput").click();
+      box.appendChild(add);
+    }
+    renderIdUses();
+  }
+  async function addPlantPhoto(file) {
     if (!file) return;
-    const dataUrl = await fileToDataURL(file, 500);
-    $("plantPhotoPreview").src = dataUrl;
-    $("plantPhotoPreview").style.display = "block";
-  };
+    if (plantPhotos.length >= MAX_PHOTOS) { toast("Er passen maximaal 3 foto's bij een plant"); return; }
+    try {
+      const src = await fileToDataURL(file, 800);
+      // The season follows from when the photo was taken (for a new photo: now). It can be changed.
+      plantPhotos.push({ src, season: seasonOf(new Date(file.lastModified || Date.now())) });
+      renderPhotoSlots();
+    } catch { toast("Deze foto kon niet worden gelezen"); }
+  }
+  $("plantPhotoInput").onchange = (e) => { addPlantPhoto(e.target.files[0]); e.target.value = ""; };
+  $("plantPhotoCamera").onchange = (e) => { addPlantPhoto(e.target.files[0]); e.target.value = ""; };
 
   $("savePlantBtn").onclick = async () => {
     const name = $("plantName").value.trim();
@@ -2404,8 +2464,8 @@
       lockBloom: $("lockBloom").checked,
       fertilizeMonths: Array.from($("fertMonths").selectedOptions).map(o => Number(o.value)),
     };
-    const photoPreview = $("plantPhotoPreview");
-    if (photoPreview.style.display !== "none" && photoPreview.getAttribute("src")) data.photo = photoPreview.src;
+    data.photos = plantPhotos.map(ph => ({ src: ph.src, season: ph.season || "" }));
+    data.photo = plantPhotos.length ? plantPhotos[0].src : "";
 
     try {
       if (currentEditId) await updateDoc(doc(plantsCol, currentEditId), data);
@@ -2432,14 +2492,27 @@
     const preview = $("idPreview");
     preview.src = idPhotoDataUrl;
     preview.style.display = "block";
+    renderIdUses();
   };
+  // Photos used for recognition: an extra photo chosen here first, then the photos of the plant (fix-35).
+  function idImages() {
+    const list = plantPhotos.map(ph => ph.src);
+    if (idPhotoDataUrl && !list.includes(idPhotoDataUrl)) list.unshift(idPhotoDataUrl);
+    return list;
+  }
+  function renderIdUses() {
+    const n = plantPhotos.length, extra = idPhotoDataUrl && !plantPhotos.some(ph => ph.src === idPhotoDataUrl);
+    $("idUses").textContent = !n && !extra ? "Voeg hierboven foto's van de plant toe, of kies hieronder een foto om te herkennen."
+      : `Herkent met ${extra ? "de gekozen foto" : ""}${extra && n ? " en " : ""}${n ? (n === 1 ? "de foto van deze plant" : `de ${n} foto's van deze plant`) : ""}. Pl@ntNet gebruikt alle foto's samen; ObsIdentify alleen de eerste.`;
+  }
+  async function toBlob(src) { return (await fetch(src)).blob(); }
 
   function adoptSuggestion(latin, common) {
     $("plantLatin").value = latin;
     $("plantName").value = common || latin;
-    if ($("plantPhotoPreview").style.display === "none") {
-      $("plantPhotoPreview").src = idPhotoDataUrl;
-      $("plantPhotoPreview").style.display = "block";
+    if (idPhotoDataUrl && plantPhotos.length < MAX_PHOTOS && !plantPhotos.some(ph => ph.src === idPhotoDataUrl)) {
+      plantPhotos.push({ src: idPhotoDataUrl, season: seasonOf(new Date()) });
+      renderPhotoSlots();
     }
     toast("Naam overgenomen");
   }
@@ -2530,10 +2603,12 @@
   async function identifyWithPlantNet(statusEl, container) {
     const key = localStorage.getItem("plantnetApiKey");
     if (!key) { statusEl.textContent = ""; toast("Vul eerst je Pl@ntNet API-key in bij Instellingen"); return; }
-    const blob = await (await fetch(idPhotoDataUrl)).blob();
     const form = new FormData();
-    form.append("images", blob, "photo.jpg");
-    form.append("organs", "auto");
+    let count = 0;
+    for (const src of idImages().slice(0, 5)) { // Pl@ntNet takes up to 5 photos of the same plant
+      try { form.append("images", await toBlob(src), `photo${count + 1}.jpg`); form.append("organs", "auto"); count++; } catch {}
+    }
+    if (!count) throw new Error("de foto's konden niet worden gelezen");
     const res = await fetch(`https://my-api.plantnet.org/v2/identify/all?lang=nl&include-related-images=true&api-key=${encodeURIComponent(key)}`, {
       method: "POST", body: form
     });
@@ -2552,7 +2627,7 @@
   }
 
   async function identifyWithObsIdentify(statusEl, container) {
-    const blob = await (await fetch(idPhotoDataUrl)).blob();
+    const blob = await toBlob(idImages()[0]);
     const form = new FormData();
     form.append("image", blob, "photo.jpg");
     const res = await fetch("https://multi-source.identify.biodiversityanalysis.eu/v2/observation/identify", {
@@ -2574,11 +2649,12 @@
   }
 
   $("identifyBtn").onclick = async () => {
-    if (!idPhotoDataUrl) { toast("Kies eerst een foto"); return; }
+    if (!idImages().length) { toast("Maak of kies eerst een foto"); return; }
     const source = $("idSource").value;
     const statusEl = $("idStatus");
     const container = $("idResults");
-    statusEl.textContent = "Bezig met herkennen...";
+    const nImg = source === "obsidentify" ? 1 : Math.min(idImages().length, 5);
+    statusEl.textContent = `Bezig met herkennen (${nImg} foto${nImg === 1 ? "" : "'s"})...`;
     container.innerHTML = "";
     try {
       if (source === "obsidentify") await identifyWithObsIdentify(statusEl, container);
@@ -3287,7 +3363,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-34", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-35", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
