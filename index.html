@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-40 -->
+<!-- fix-41 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -235,6 +235,11 @@
   .bg-ai .bg-row button{padding:6px 10px;font-size:0.76rem;}
   .bg-ai .muted-note{color:#8a8a78;font-size:0.72rem;}
   .map-frame{position:relative;}
+  /* fix-41: with a background the colours and vakken are see-through, so the drawing stays visible */
+  #vakStage.has-bg #colorLayer{opacity:0.45;}
+  #vakStage.has-bg #vakGrid .vak{background:rgba(214,226,208,0.45);}
+  #vakStage.has-bg #vakGrid .vak.empty{background:rgba(255,255,255,0.35);}
+  #vakStage.has-bg #vakGrid .vak-plant{background:rgba(250,247,240,0.85);border-radius:4px;padding:0 3px;}
   .zoom-ctl{position:absolute;top:8px;right:8px;z-index:4;display:flex;flex-direction:column;gap:6px;}
   .zoom-ctl .zoom-btn{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--line);background:rgba(250,247,240,0.95);
     color:var(--moss);font-size:1.25rem;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(34,40,31,0.18);}
@@ -1056,12 +1061,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-40</footer>
+<footer class="app-version mono">versie fix-41</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-41: kleuren en vakken half doorzichtig als er een achtergrond is
   // fix-40: AI-tekening laten maken via een AI-app (opdracht delen/kopiëren), resultaat kiezen en randen automatisch wegknippen
   // fix-39: betere tekening van een luchtfoto (scherpe randen, doorlopend pad, rustige kleuren als een tuinontwerp)
   // fix-38: achtergrond kiezen in Instellingen per tuindeel, met verbeteren (schaduw ophelderen), tekening maken, draaien en zichtbaarheid
@@ -2397,6 +2403,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     const src = mapImageOf(t.id);
     if (src) { img.src = src; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
     img.style.opacity = String(bgOpacityById[t.id] || 0.4); // fix-38
+    stage.classList.toggle("has-bg", !!src); // fix-41
     t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
       const inVak = plantsInVak(t.id, v.id);
       const wpx = v.w * cs, hpx = v.h * cs;
@@ -4145,7 +4152,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-40", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-41", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
