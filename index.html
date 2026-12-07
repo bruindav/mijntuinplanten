@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-33 -->
+<!-- fix-34 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -677,6 +677,7 @@
       <p class="map-note" id="noVakNote" style="display:none;"></p>
       <p style="font-size:0.72rem;color:#8a8a78;margin-top:6px;">
         Optioneel: <button class="btn-outline" id="uploadMapBtn" style="padding:4px 10px;font-size:0.72rem;">foto als achtergrond (referentie)</button>
+        <button class="btn-danger" id="removeMapBtn" type="button" style="display:none;padding:4px 10px;font-size:0.72rem;">achtergrond weghalen</button>
         <input type="file" id="mapFileInput" accept="image/*" style="display:none;">
       </p>
 
@@ -985,12 +986,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-33</footer>
+<footer class="app-version mono">versie fix-34</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-34: achtergrondfoto van een tuindeel weghalen
   // fix-33: raster inkleuren (gras, terras, pad, water, heg, gebouw)
   // fix-32: actiemenu van Raster bewerken zweeft onderaan; Opslaan in Instellingen blijft in beeld
   // fix-31: tuindelen met een eigen naam, elk op een raster van 50 x 50 cm waarop je plantvakken tekent
@@ -1574,6 +1576,17 @@
     const dataUrl = await fileToDataURL(file, 1600);
     await setDoc(gardenDocRef, { ["mapImage_" + t.id]: dataUrl }, { merge: true });
     toast("Achtergrondfoto voor " + t.name + " opgeslagen");
+    e.target.value = ""; // fix-34: the same photo can be chosen again
+  };
+  // fix-34: remove the background photo of the shown tuindeel (also the one stored before fix-31).
+  $("removeMapBtn").onclick = async () => {
+    const t = currentPart();
+    if (!confirm(`De achtergrondfoto van ${t.name} weghalen? Je plantvakken en kleuren blijven staan.`)) return;
+    const upd = { ["mapImage_" + t.id]: "" };
+    if (t.id === "voortuin") upd.mapImageVoortuin = "";
+    if (t.id === "achtertuin") upd.mapImageAchtertuin = "";
+    try { await setDoc(gardenDocRef, upd, { merge: true }); toast("Achtergrondfoto weggehaald"); }
+    catch (err) { toast("Weghalen mislukt: " + err.message); }
   };
 
   function listenGarden() {
@@ -1613,6 +1626,8 @@
     const img = $("mapImg");
     const src = mapImageOf(t.id);
     if (src) { img.src = src; img.style.display = "block"; } else { img.removeAttribute("src"); img.style.display = "none"; }
+    $("removeMapBtn").style.display = src ? "" : "none";
+    $("uploadMapBtn").textContent = src ? "andere foto kiezen" : "foto als achtergrond (referentie)";
     t.vakken.slice().sort((a, b) => a.n - b.n).forEach(v => {
       const inVak = plantsInVak(t.id, v.id);
       const wpx = v.w * cs, hpx = v.h * cs;
@@ -3272,7 +3287,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-33", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
+    const payload = { app: "mijntuinplanten", versie: "fix-34", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = `mijn-tuin-${today()}.json`;
