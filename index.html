@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-39 -->
+<!-- fix-40 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -229,6 +229,11 @@
   #bgModal .bg-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:0.78rem;}
   #bgModal input[type=range]{flex:1;min-width:140px;}
   #bgInfo{font-size:0.74rem;color:#5b5b52;line-height:1.45;margin:4px 0 0;}
+  .bg-ai{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:0.78rem;line-height:1.45;}
+  .bg-ai summary{font-weight:600;color:var(--moss);cursor:pointer;}
+  .bg-ai p,.bg-ai ol{margin:6px 0;} .bg-ai ol{padding-left:18px;}
+  .bg-ai .bg-row button{padding:6px 10px;font-size:0.76rem;}
+  .bg-ai .muted-note{color:#8a8a78;font-size:0.72rem;}
   .map-frame{position:relative;}
   .zoom-ctl{position:absolute;top:8px;right:8px;z-index:4;display:flex;flex-direction:column;gap:6px;}
   .zoom-ctl .zoom-btn{width:36px;height:36px;padding:0;border-radius:10px;border:1px solid var(--line);background:rgba(250,247,240,0.95);
@@ -1016,11 +1021,27 @@
     <h2 class="display" id="bgModalTitle">Achtergrond</h2>
     <div id="bgPreviewWrap"><canvas id="bgPreview"></canvas></div>
     <span class="seg" role="group" aria-label="Weergave">
-      <button type="button" data-bgmode="origineel">Origineel</button><button type="button" data-bgmode="verbeterd">Verbeterd</button><button type="button" data-bgmode="tekening">Tekening</button>
+      <button type="button" data-bgmode="origineel">Origineel</button><button type="button" data-bgmode="verbeterd">Verbeterd</button><button type="button" data-bgmode="tekening">Vlakken</button>
     </span>
     <div class="bg-row"><button class="btn-outline" type="button" id="bgRotateBtn">↻ Kwartslag draaien</button></div>
     <div class="bg-row"><label for="bgOpacity">Zichtbaarheid</label><input type="range" id="bgOpacity" min="20" max="100" step="5"><span id="bgOpacityVal" class="mono"></span></div>
     <p id="bgInfo"></p>
+    <details class="bg-ai" id="bgAiBox" open><!-- fix-40 -->
+      <summary>AI-tekening laten maken</summary>
+      <p>Een AI-app zoals Grok, ChatGPT of Gemini maakt van je luchtfoto een strakke plattegrondtekening.</p>
+      <ol>
+        <li>Tik op <b>Delen met AI-app</b> en kies de app, of tik op <b>Kopieer opdracht</b> en plak die daar samen met je foto.</li>
+        <li>Bewaar de tekening die je terugkrijgt en kies hem hier met <b>AI-tekening kiezen</b>. Witte randen en een kader eromheen knipt de app er vanzelf af.</li>
+      </ol>
+      <div class="bg-row">
+        <button class="btn-outline" type="button" id="bgAiShareBtn" style="display:none;">Delen met AI-app</button>
+        <button class="btn-outline" type="button" id="bgAiCopyBtn">Kopieer opdracht</button>
+        <button class="btn-primary" type="button" id="bgAiPickBtn">AI-tekening kiezen</button>
+      </div>
+      <input type="file" id="bgAiFile" accept="image/*" hidden>
+      <textarea id="bgAiText" aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;"></textarea>
+      <p class="muted-note">AI kan dingen verzinnen of weglaten. Vergelijk de tekening met de foto.</p>
+    </details>
     <div class="modal-actions">
       <div style="flex:1;"></div>
       <button class="btn-outline" id="cancelBgBtn" type="button">Annuleren</button>
@@ -1035,12 +1056,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-39</footer>
+<footer class="app-version mono">versie fix-40</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-40: AI-tekening laten maken via een AI-app (opdracht delen/kopiëren), resultaat kiezen en randen automatisch wegknippen
   // fix-39: betere tekening van een luchtfoto (scherpe randen, doorlopend pad, rustige kleuren als een tuinontwerp)
   // fix-38: achtergrond kiezen in Instellingen per tuindeel, met verbeteren (schaduw ophelderen), tekening maken, draaien en zichtbaarheid
   // fix-37: achtergrondfoto's apart opgeslagen (de tuin bleef anders te groot om kleuren op te slaan);
@@ -1712,8 +1734,118 @@
     const op = Math.round((bgOpacityById[partId] || (fresh ? 0.7 : 0.4)) * 100);
     $("bgOpacity").value = op; $("bgOpacityVal").textContent = op + "%";
     $("bgModalBackdrop").classList.add("active");
+    $("bgAiShareBtn").style.display = navigator.canShare && navigator.canShare({ files: [new File([""], "x.jpg", { type: "image/jpeg" })] }) ? "" : "none";
     renderBgPreview();
   }
+  // ---------- AI-tekening via een AI-app (fix-40) ----------
+  function aiDrawingPrompt() {
+    const t = partById(bgPartId) || draftParts.find(x => x.id === bgPartId);
+    return `Maak van deze satellietfoto een heldere, professionele plattegrond-tekening (site plan).
+
+Stijl:
+- Zwart-wit architecturale lijntekening
+- Duidelijke, strakke lijnen
+- Geen foto-achtige details, geen schaduwen, geen realistische texturen
+- Alleen schematische vormen
+
+Wat moet er op de tekening staan:
+- Gebouwen en constructies: dikke zwarte contourlijnen
+- Paden, opritten en verharde oppervlakken: dunnere lijnen
+- Begroeiing (bomen, struiken, gras): eenvoudige symbolen of lichte arcering
+- Open grond en gazons: leeg of licht gestippeld
+- Behoud exact dezelfde verhoudingen, oriëntatie en indeling als op de originele foto${t ? ` (het gebied is ${fmtM(t.cols * CELL_M)} m breed en ${fmtM(t.rows * CELL_M)} m diep)` : ""}
+- Geen witte rand, geen kader en geen tekst: de tekening vult het hele beeld
+
+De tekening moet eruitzien als een officiële plattegrond zoals landmeters of architecten die maken. Simpel, overzichtelijk en goed leesbaar.
+
+Negatieve prompt:
+foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde bladeren, rommelig, onscherp`;
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    const ta = $("bgAiText"); ta.value = text; ta.focus(); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    ta.value = ""; return ok;
+  }
+  $("bgAiCopyBtn").onclick = async () => {
+    const ok = await copyText(aiDrawingPrompt());
+    $("bgInfo").textContent = ok ? "Opdracht gekopieerd. Plak hem in Grok, ChatGPT of Gemini en voeg je luchtfoto toe." : "Kopiëren lukte niet automatisch.";
+  };
+  // Share the photo (as shown, turned the right way) together with the prompt, e.g. to the Grok app.
+  async function bgShareFile() {
+    const c = bgRotated();
+    const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9));
+    return new File([blob], "luchtfoto-tuin.jpg", { type: "image/jpeg" });
+  }
+  $("bgAiShareBtn").onclick = async () => {
+    if (!bgSource) return;
+    const text = aiDrawingPrompt();
+    await copyText(text); // many apps ignore shared text, so it is on the clipboard as well
+    try {
+      await navigator.share({ files: [await bgShareFile()], text, title: "Plattegrond van mijn tuin" });
+      $("bgInfo").textContent = "Gedeeld. De opdracht staat ook op het klembord; plak die als de app hem niet overneemt.";
+    } catch (err) {
+      if (err && err.name !== "AbortError") $("bgInfo").textContent = "Delen lukte niet; gebruik Kopieer opdracht.";
+    }
+  };
+  $("bgAiPickBtn").onclick = () => $("bgAiFile").click();
+  $("bgAiFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const url = await fileToDataURL(file, 1600);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      const { canvas, trimmed } = trimDrawing(img);
+      const out = new Image();
+      await new Promise((res, rej) => { out.onload = res; out.onerror = rej; out.src = canvas.toDataURL("image/png"); });
+      bgSource = out; bgRot = 0; bgCache = {}; bgMode = "origineel";
+      $("bgOpacity").value = 90; $("bgOpacityVal").textContent = "90%";
+      renderBgPreview();
+      setTimeout(() => { $("bgInfo").textContent = (trimmed ? "AI-tekening geladen; de witte rand en het kader zijn weggeknipt. " : "AI-tekening geladen. ") + $("bgInfo").textContent; }, 80);
+    } catch { toast("Deze tekening kon niet worden gelezen"); }
+  };
+  // Cut off white margins and an outer frame line, which AI apps like to add around a drawing.
+  function trimDrawing(img) {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    const gray = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) gray[i] = (d[4 * i] * 299 + d[4 * i + 1] * 587 + d[4 * i + 2] * 114) / 1000;
+    const rowFrac = (y, x0, x1, test) => { let n = 0; for (let x = x0; x < x1; x++) if (test(gray[y * w + x])) n++; return n / Math.max(1, x1 - x0); };
+    const colFrac = (x, y0, y1, test) => { let n = 0; for (let y = y0; y < y1; y++) if (test(gray[y * w + x])) n++; return n / Math.max(1, y1 - y0); };
+    const notWhite = (g) => g < 225, ink = (g) => g < 120;
+    let x0 = 0, x1 = w, y0 = 0, y1 = h;
+    // 1. white margins
+    while (y0 < y1 - 1 && rowFrac(y0, x0, x1, notWhite) < 0.004) y0++;
+    while (y1 - 1 > y0 && rowFrac(y1 - 1, x0, x1, notWhite) < 0.004) y1--;
+    while (x0 < x1 - 1 && colFrac(x0, y0, y1, notWhite) < 0.004) x0++;
+    while (x1 - 1 > x0 && colFrac(x1 - 1, y0, y1, notWhite) < 0.004) x1--;
+    // 2. a frame: a dark line along (almost) the whole side, within a few pixels of the edge
+    const look = Math.max(4, Math.round(Math.min(w, h) * 0.02));
+    const frameSide = (pos, step, fracAt) => {
+      for (let k = 0; k < look; k++) {
+        if (fracAt(pos + k * step) > 0.6) {
+          let q = pos + k * step;
+          while (fracAt(q + step) > 0.6) q += step; // the line can be several pixels thick
+          return q + step * 2;
+        }
+      }
+      return pos;
+    };
+    const ny0 = frameSide(y0, 1, (y) => rowFrac(y, x0, x1, ink));
+    const ny1 = frameSide(y1 - 1, -1, (y) => rowFrac(y, x0, x1, ink)) + 1;
+    const nx0 = frameSide(x0, 1, (x) => colFrac(x, y0, y1, ink));
+    const nx1 = frameSide(x1 - 1, -1, (x) => colFrac(x, y0, y1, ink)) + 1;
+    if (ny1 - ny0 > h * 0.3 && nx1 - nx0 > w * 0.3) { x0 = nx0; x1 = nx1; y0 = ny0; y1 = ny1; }
+    const trimmed = x0 > 0 || y0 > 0 || x1 < w || y1 < h;
+    const out = document.createElement("canvas"); out.width = x1 - x0; out.height = y1 - y0;
+    out.getContext("2d").drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0);
+    return { canvas: out, trimmed };
+  }
+
   function closeBgModal() { $("bgModalBackdrop").classList.remove("active"); bgSource = null; bgCache = {}; }
   $("closeBgModal").onclick = closeBgModal;
   $("cancelBgBtn").onclick = closeBgModal;
@@ -1766,7 +1898,7 @@
     const fit = !t || Math.abs(Math.log((res.width / res.height) / (t.cols / t.rows))) < 0.25;
     $("bgInfo").textContent = (t ? `Het tuindeel is ${fmtM(t.cols * CELL_M)} × ${fmtM(t.rows * CELL_M)} m; de foto wordt daarop uitgerekt. ` : "")
       + (fit ? "De vorm past." : photoLand !== partLand ? "De foto ligt anders dan het tuindeel: draai hem een kwartslag." : "De vorm wijkt af; snijd de foto zo nodig bij tot de rand van het tuindeel.")
-      + (bgMode === "tekening" ? " Tekening: de foto vereenvoudigd tot een tuinontwerp met vlakken en lijnen." : bgMode === "verbeterd" ? " Verbeterd: schaduw opgehelderd, kleuren en contrast versterkt." : "");
+      + (bgMode === "tekening" ? " Vlakken: de foto vereenvoudigd tot gekleurde vlakken met lijnen." : bgMode === "verbeterd" ? " Verbeterd: schaduw opgehelderd, kleuren en contrast versterkt." : "");
   }
   $("saveBgBtn").onclick = async () => {
     if (!bgSource || !bgPartId) return;
@@ -4013,7 +4145,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-39", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-40", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
