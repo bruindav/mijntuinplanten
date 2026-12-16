@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening -->
+<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening; fix-43: plantenbibliotheek en verzorging aanvullen -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -94,7 +94,7 @@
     <li>Zoek op naam, kleur, soort of vak.</li>
     <li>Sorteer op <b>Naam</b>, <b>Plantvak</b>, <b>Soort</b> (voedselplanten, grassen, sierplanten, struiken enz.), <b>Bloei</b> (wat nu bloeit bovenaan) of <b>Snoei</b> (wat nu gesnoeid moet worden bovenaan).</li>
     <li>Het bloemetje en de snoeischaar bij een plant laten zien dat hij deze maand bloeit of gesnoeid moet worden.</li>
-    <li>Met <b>Verzorging ophalen voor alle planten</b> vul je in één keer het advies aan voor planten waar het nog ontbreekt.</li>
+    <li>Bovenaan staat <b>Verzorging aanvullen voor &hellip; planten</b>: daarmee vul je in één keer het advies aan voor alle planten waar nog iets ontbreekt. Zie <a href="#verzorging">Verzorging</a>.</li>
   </ul>
 
   <h2 id="plant">Plant toevoegen of bewerken</h2>
@@ -115,7 +115,10 @@
 
   <h2 id="verzorging">Verzorging</h2>
   <ul>
-    <li>Met <b>Verzorging ophalen</b> zoekt Gemini het snoeiadvies, bemestingsadvies, de bloeiperiode en de gewenste grondsoort en standplaats op. Tijdens het ophalen zie je wat de app probeert; lukt een model niet, dan probeert hij automatisch een ander.</li>
+    <li>Met <b>Verzorging ophalen</b> (in het plantvenster) vult de app het snoeiadvies, bemestingsadvies, de bloeiperiode en de gewenste grondsoort in. Hij kijkt eerst in de eigen <b>plantenbibliotheek</b> met ruim 450 veelvoorkomende tuinplanten, op Latijnse of Nederlandse naam. Dat is direct klaar en werkt zonder internet. Staat de plant er niet in, of tik je op <b>Toch met AI opzoeken</b>, dan zoekt Google Gemini het op.</li>
+    <li>Staat alleen het geslacht in de bibliotheek (bijvoorbeeld <i>Clematis</i>), dan krijg je algemeen advies voor dat geslacht. Vul liefst de Latijnse naam in voor het beste resultaat.</li>
+    <li>Met <b>Verzorging aanvullen</b> (bovenaan het tabblad Planten) doe je dit voor alle planten tegelijk. De app vult eerst alles in wat in de bibliotheek staat; de rest gaat in groepjes van drie naar Gemini. Lukt een groepje niet, dan probeert de app de planten los en aan het eind nog een keer. Elke plant wordt meteen opgeslagen. Wat dan nog niet gelukt is, zie je in het overzicht: tik op <b>Opnieuw proberen</b> of laat <b>Claude</b> de ontbrekende planten aanvullen.</li>
+    <li>Planten die de AI niet herkent, worden overgeslagen tot je ze bewerkt (bijvoorbeeld met een betere naam).</li>
     <li id="vastzetten"><b>🔒 Niet overschrijven</b> &ndash; zet dit vinkje aan bij snoeien, bemesten of bloei als je je eigen advies wilt houden. Automatisch ophalen laat dat onderdeel dan met rust.</li>
     <li>Het advies is een hulpmiddel, geen naslagwerk. Kijk ook naar het plantkaartje of vraag het bij de kweker na. Zie de <a href="privacy.html#disclaimer">disclaimer</a>.</li>
   </ul>
@@ -151,7 +154,8 @@
 
   <h2 id="problemen">Problemen</h2>
   <ul>
-    <li><b>Gemini geeft een fout (bijvoorbeeld 503 of &ldquo;high demand&rdquo;)</b> &ndash; Google heeft het druk. Probeer het later opnieuw, of gebruik <b>Via Claude</b>. De melding van Google wordt in de app getoond.</li>
+    <li><b>Gemini geeft een fout (bijvoorbeeld 503 of &ldquo;high demand&rdquo;)</b> &ndash; Google heeft het druk. De app probeert het zelf nog een paar keer en met een ander model; lukt het dan nog niet, probeer het later opnieuw of gebruik <b>Via Claude</b>. Bij de meeste planten heb je Gemini niet nodig: die staan in de plantenbibliotheek.</li>
+    <li><b>&ldquo;De limiet van Gemini is bereikt&rdquo;</b> &ndash; de gratis sleutel mag maar een beperkt aantal vragen per minuut en per dag stellen. De app wacht dan even; is de daglimiet op, probeer het morgen opnieuw.</li>
     <li><b>ObsIdentify werkt niet meer vandaag</b> &ndash; de gratis dagelijkse limiet is bereikt. Probeer Pl@ntNet of morgen opnieuw.</li>
     <li><b>Mijn tuin is leeg</b> &ndash; controleer of je dezelfde manier gebruikt als eerst (op dit apparaat of met account) en dezelfde browser. Zet anders je laatste back-up terug.</li>
     <li><b>De terugknop sluit de app niet</b> &ndash; dat is zo bedoeld: de eerste keer sluit hij een venster of gaat hij terug naar Tuin. Druk twee keer kort na elkaar om de app te verlaten.</li>

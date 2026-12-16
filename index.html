@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-42 -->
+<!-- fix-43 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -314,6 +314,7 @@
   #careLog .t{color:#8a8a78;margin-right:6px;}
   #careLog .err{color:var(--danger);}
   /* Via Claude (fix-14) */
+  .link-btn{background:none;border:none;padding:0;font:inherit;color:var(--moss);text-decoration:underline;cursor:pointer;} /* fix-43 */
   #careClaudeBlock{margin-top:18px;background:var(--paper);}
   #careClaudeBlock ol{margin:0 0 12px;padding-left:18px;font-size:0.82rem;line-height:1.5;color:#4a4a40;}
   #careClaudeBlock textarea{width:100%;font-family:'IBM Plex Mono',monospace;font-size:0.7rem;border:1px solid var(--line);border-radius:8px;padding:8px;background:white;resize:vertical;}
@@ -740,7 +741,7 @@
         <button class="sort-btn" data-sort="bloei">Bloei</button>
         <button class="sort-btn" data-sort="snoei">Snoei</button>
       </div>
-      <button class="btn-outline" id="careAllBtn" style="width:100%;margin-bottom:14px;">Verzorging ophalen voor alle planten</button>
+      <button class="btn-outline" id="careAllBtn" style="width:100%;margin-bottom:14px;">Verzorging aanvullen</button>
       <div id="plantList"></div>
       <div id="emptyList" style="display:none;">Nog geen planten geregistreerd.</div>
     </section>
@@ -936,7 +937,7 @@
   <div class="modal">
     <div class="close-row"><button id="closeCareModal">&times;</button></div>
     <h2 class="display">Verzorging ophalen</h2>
-    <p class="modal-sub">De bloeiperiode, snoeimaanden, het snoeiadvies, de bemesting (met bemestmaanden) en de gewenste grondsoort worden opgehaald met AI (Google Gemini), voor het Nederlandse klimaat. Controleer het resultaat: het is een advies, geen naslagwerk.</p>
+    <p class="modal-sub">De bloeiperiode, snoeimaanden, het snoeiadvies, de bemesting (met bemestmaanden) en de gewenste grondsoort komen eerst uit de plantenbibliotheek van de app. Planten die daar niet in staan, worden opgezocht met AI (Google Gemini), voor het Nederlandse klimaat. Controleer het resultaat: het is algemeen advies, geen naslagwerk.</p>
     <div id="careSummary" style="font-size:0.88rem;"></div>
     <label class="check"><input type="checkbox" id="careOverwrite"><span>Ook gegevens vervangen die al zijn ingevuld (behalve wat is vastgezet 🔒)</span></label>
     <div id="careProgress" style="font-size:0.82rem;color:#6b6b5e;min-height:1.2em;"><span id="careSpinner" class="spinner" style="display:none;"></span><span id="careProgressText"></span></div>
@@ -1061,12 +1062,14 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-42</footer>
+<footer class="app-version mono">versie fix-43</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-43: plantenbibliotheek (eerst eigen bibliotheek, dan Gemini), Gemini zonder 'nadenken' en met vast antwoordformaat,
+  //         ophalen voor alle planten in kleine groepjes dat doorgaat bij fouten en het opnieuw probeert
   // fix-42: privacyverklaring bijgewerkt (geen wijziging in de app zelf)
   // fix-41: kleuren en vakken half doorzichtig als er een achtergrond is
   // fix-40: AI-tekening laten maken via een AI-app (opdracht delen/kopiëren), resultaat kiezen en randen automatisch wegknippen
@@ -3047,6 +3050,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   }
 
   function renderList() {
+    if (typeof updateCareAllBtn === "function") try { updateCareAllBtn(); } catch {} // fix-43
     const q = $("searchBox").value.trim().toLowerCase();
     const listEl = $("plantList");
     const haystack = (p) => { const v = plantVakObj(p); return [p.name, p.variety, p.latin, p.category, v ? "vak " + v.n : "", plantPart(p).name].join(" ").toLowerCase(); };
@@ -3152,6 +3156,8 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     idPhotoDataUrl = null;
     plantPhotos = photosOf(plant).map(ph => ({ ...ph }));
     renderPhotoSlots();
+    formNoBloom = !!(plant && plant.noBloom); // fix-43
+    $("careFetchStatus").textContent = "";
     $("idPreview").style.display = "none";
     $("idResults").innerHTML = "";
     $("idStatus").textContent = "";
@@ -3254,6 +3260,8 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
       lockBloom: $("lockBloom").checked,
       fertilizeMonths: Array.from($("fertMonths").selectedOptions).map(o => Number(o.value)),
     };
+    data.noBloom = bloomStart === null && formNoBloom; // fix-43
+    data.careNotFound = false; // fix-43: after an edit (maybe a better name) the plant may be looked up again
     data.photos = plantPhotos.map(ph => ({ src: ph.src, season: ph.season || "" }));
     data.photo = plantPhotos.length ? plantPhotos[0].src : "";
 
@@ -3455,6 +3463,58 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   };
 
   // ---------- Bloei en snoei ophalen met AI (Google Gemini) ----------
+  // ---------- Plantenbibliotheek (fix-43) ----------
+  // planten-bibliotheek.json: [latin, "nl|names", bloomFrom, bloomTo (1-12, 0 = none), pruneMonths, pruneAdvice, fertMonths, fertAdvice, soil]
+  let plantLib = null, plantLibLoading = null;
+  const libNorm = (s, keepCultivar) => {
+    let t = String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    t = keepCultivar ? t.replace(/['"\u2018\u2019\u201c\u201d]/g, " ") : t.replace(/['"\u2018\u2019\u201c\u201d][^'"\u2018\u2019\u201c\u201d]*['"\u2018\u2019\u201c\u201d]?/g, " ");
+    return t.replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/(^| )(x|\u00d7)(?= )/g, " ").replace(/\s+/g, " ").trim();
+  };
+  function loadPlantLib() {
+    if (plantLib) return Promise.resolve(plantLib);
+    if (!plantLibLoading) plantLibLoading = fetch("planten-bibliotheek.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+      const full = new Map(), base = new Map(), genus = new Map(), nl = new Map();
+      const put = (m, k, e) => { if (k && !m.has(k)) m.set(k, e); };
+      // Entries without a cultivar in quotes first, so "Rosa" is the general rose and not one of its groups.
+      const list = d.planten.slice().sort((a, b) => /['"]/.test(a[0]) - /['"]/.test(b[0]));
+      for (const e of list) {
+        put(full, libNorm(e[0], true), e);
+        const b = libNorm(e[0]);
+        put(base, b, e);
+        if (!b.includes(" ")) put(genus, b, e);
+        for (const n of String(e[1]).split("|")) { put(nl, libNorm(n, true), e); put(nl, libNorm(n), e); }
+      }
+      plantLib = { full, base, genus, nl, count: d.planten.length };
+      return plantLib;
+    }).catch(err => { plantLibLoading = null; throw err; });
+    return plantLibLoading;
+  }
+  // Find a plant in the library: by Latin name (with or without cultivar), then the Dutch name, then the genus.
+  function libFind(lib, p) {
+    const lat = String(p.latin || "").trim(), name = String(p.name || "").trim();
+    const tries = [];
+    if (lat) {
+      tries.push([lib.full, libNorm(lat, true), "soort"], [lib.base, libNorm(lat), "soort"]);
+      const two = libNorm(lat).split(" ").slice(0, 2).join(" ");
+      tries.push([lib.base, two, "soort"]);
+    }
+    if (name) {
+      tries.push([lib.nl, libNorm(name, true), "naam"], [lib.nl, libNorm(name), "naam"], [lib.base, libNorm(name), "naam"]);
+      if (p.variety) tries.push([lib.nl, libNorm(name + " " + p.variety, true), "naam"]);
+    }
+    for (const [m, k, how] of tries) if (k && m.has(k)) return { e: m.get(k), how };
+    const g = libNorm(lat || name).split(" ")[0];
+    if (g && lib.genus.has(g)) return { e: lib.genus.get(g), how: "geslacht" };
+    return null;
+  }
+  const libCare = (e) => ({
+    bloomStart: e[2] ? e[2] - 1 : null, bloomEnd: e[3] ? e[3] - 1 : null,
+    pruneMonths: e[4].map(m => m - 1), pruningAdvice: e[5],
+    fertilizeMonths: e[6].map(m => m - 1), fertilizing: e[7], soil: e[8],
+  });
+  const libSource = (hit) => hit.how === "geslacht" ? `${hit.e[0]} (algemeen advies voor het geslacht)` : hit.e[0];
+
   let geminiModel = null; // list of usable models, best first (null = not looked up yet)
   const GEMINI_BUSY = [500, 502, 503, 504];
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -3502,7 +3562,9 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     if (!res.ok) {
       const base = GEMINI_BUSY.includes(res.status) ? "Gemini is niet bereikbaar bij het opvragen van de modellen"
         : [400, 401, 403].includes(res.status) ? "de Gemini API-key wordt niet geaccepteerd" : "Gemini gaf een fout";
-      throw new Error(base + await geminiDetail(res));
+      const err = new Error(base + await geminiDetail(res));
+      err.fatal = [400, 401, 403].includes(res.status); // fix-43: no use trying the other plants
+      throw err;
     }
     const names = ((await res.json()).models || [])
       .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
@@ -3586,10 +3648,22 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
   // list: [{ id, name, latin, variety }] -> { id: { bloomStart, bloomEnd, pruneMonths, pruningAdvice } }
   // Sends parts (text, and optionally an image) to Gemini and returns the answer text.
   // Tries the models in order, retrying when Google is busy; see geminiFetch.
-  async function geminiGenerate(parts) {
+  // fix-43: opts.lite puts the light models first (enough for care advice, and they have more room when it is busy);
+  // opts.schema fixes the shape of the answer. Thinking is switched off for speed; a model that does not accept these
+  // settings gets the request once more without them.
+  function geminiConfig(model, schema, plain) {
+    const cfg = { temperature: 0.2, responseMimeType: "application/json" };
+    if (plain) return cfg;
+    if (schema) cfg.responseSchema = schema;
+    if (/2\.5/.test(model)) cfg.thinkingConfig = { thinkingBudget: 0 };
+    else if (/gemini-3/.test(model)) cfg.thinkingConfig = { thinkingLevel: "low" };
+    return cfg;
+  }
+  async function geminiGenerate(parts, opts = {}) {
     const key = localStorage.getItem("geminiApiKey");
-    if (!key) throw new Error("vul eerst je Gemini API-key in bij Instellingen");
-    const models = await pickGeminiModels(key);
+    if (!key) { const e = new Error("vul eerst je Gemini API-key in bij Instellingen"); e.fatal = true; throw e; }
+    let models = await pickGeminiModels(key);
+    if (opts.lite) models = [...models.filter(m => /lite/.test(m)), ...models.filter(m => !/lite/.test(m))];
     // Try the best model first (twice); when it stays overloaded or over its limit, move on to the next one.
     let res, silent = 0;
     const tried = [];
@@ -3599,11 +3673,16 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
         res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[m]}:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts }],
-            generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-          }),
+          body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: geminiConfig(models[m], opts.schema, false) }),
         }, 2, "Model " + models[m]);
+        if (res.status === 400) { // maybe the extra settings are not supported by this model: once more without them
+          careReport(`Model ${models[m]}: opnieuw zonder extra instellingen`);
+          res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${models[m]}:generateContent?key=${encodeURIComponent(key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: geminiConfig(models[m], null, true) }),
+          }, 1, "Model " + models[m]);
+        }
       } catch (err) {
         // No answer from this model: try the next one, but give up after two silent models in a row.
         if (!err.noAnswer || ++silent >= 2 || m === models.length - 1) throw err;
@@ -3623,64 +3702,100 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
         : res.status === 429 ? "de limiet van Gemini is bereikt, probeer het later opnieuw"
         : [400, 401, 403].includes(res.status) ? "Gemini weigert het verzoek; controleer je API-key"
         : "Gemini gaf een fout";
-      throw new Error(base + await geminiDetail(res, tried));
+      const err = new Error(base + await geminiDetail(res, tried));
+      err.status = res.status;
+      err.fatal = [400, 401, 403].includes(res.status);
+      err.limit = res.status === 429;
+      throw err;
     }
     const json = await res.json();
     return ((json.candidates || [])[0]?.content?.parts || []).map(pt => pt.text || "").join("").trim();
   }
 
+  const CARE_SCHEMA = { type: "ARRAY", items: { type: "OBJECT", properties: {
+    id: { type: "STRING" }, herkend: { type: "BOOLEAN" },
+    bloeiVan: { type: "INTEGER", nullable: true }, bloeiTot: { type: "INTEGER", nullable: true },
+    snoeimaanden: { type: "ARRAY", items: { type: "INTEGER" } }, bemestmaanden: { type: "ARRAY", items: { type: "INTEGER" } },
+    snoeiadvies: { type: "STRING" }, bemesting: { type: "STRING" }, grondsoort: { type: "STRING" },
+  }, required: ["id", "herkend"] } };
   async function fetchCare(list) {
-    const text = await geminiGenerate([{ text: carePromptText(list, false) }]);
+    const text = await geminiGenerate([{ text: carePromptText(list, false) }], { lite: true, schema: CARE_SCHEMA });
     careReport("Antwoord ontvangen, gegevens uitlezen");
     try { return parseCareRows(text, list, true).care; }
     catch { throw new Error("het antwoord van Gemini was niet leesbaar"); }
   }
 
   // In het plantvenster: velden invullen, daarna zelf nakijken en opslaan.
-  $("careFetchBtn").onclick = async () => {
+  // fix-43: first the plant library; Gemini only when the plant is not in it, or when asked for.
+  let formNoBloom = false; // the source says this plant has no (visible) flowers
+  function applyCareToForm(care) {
+    const keepPrune = $("lockPruning").checked, keepFert = $("lockFertilizing").checked, keepBloom = $("lockBloom").checked;
+    if (!keepBloom) {
+      $("bloomStart").value = care.bloomStart ?? "";
+      $("bloomEnd").value = care.bloomEnd ?? "";
+      formNoBloom = care.bloomStart == null;
+    }
+    if (!keepPrune) {
+      Array.from($("pruneMonths").options).forEach(o => o.selected = care.pruneMonths.includes(Number(o.value)));
+      if (care.pruningAdvice) $("plantPruning").value = care.pruningAdvice;
+    }
+    if (!keepFert) {
+      if (care.fertilizing) $("plantFertilizing").value = care.fertilizing;
+      Array.from($("fertMonths").options).forEach(o => o.selected = care.fertilizeMonths.includes(Number(o.value)));
+    }
+    if (care.soil) $("plantSoil").value = care.soil;
+    updateCareBlockSummary();
+    const kept = [keepBloom && "bloeiperiode", keepPrune && "snoeiadvies", keepFert && "bemestingsadvies"].filter(Boolean);
+    return kept.length ? ` Vastgezet ${kept.join(" en ")} is niet aangepast.` : "";
+  }
+  async function careFetchForForm(useAi) {
     const st = $("careFetchStatus");
-    const name = $("plantName").value.trim(), latin = $("plantLatin").value.trim();
+    const name = $("plantName").value.trim(), latin = $("plantLatin").value.trim(), variety = $("plantVariety").value.trim();
     if (!name && !latin) { st.textContent = "Vul eerst een naam in."; return; }
-    st.textContent = "Bezig met ophalen\u2026";
+    if (!useAi) {
+      let hit = null;
+      try { hit = libFind(await loadPlantLib(), { name, latin, variety }); } catch {}
+      if (hit) {
+        const kept = applyCareToForm(libCare(hit.e));
+        st.innerHTML = "";
+        st.append(`Ingevuld uit de plantenbibliotheek: ${libSource(hit)}. Kijk het na en kies Opslaan.${kept} `);
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "link-btn"; b.textContent = "Toch met AI opzoeken";
+        b.onclick = () => careFetchForForm(true);
+        st.append(b);
+        return;
+      }
+    }
+    st.textContent = (useAi ? "" : "Niet in de plantenbibliotheek; ") + "bezig met ophalen via AI\u2026";
     $("careFetchBtn").disabled = true;
     const started = Date.now();
-    careReport = (msg) => { st.textContent = `Bezig (${Math.round((Date.now() - started) / 1000)} s): ${msg}`; };
+    careReport = (msg) => { st.textContent = `Bezig met AI (${Math.round((Date.now() - started) / 1000)} s): ${msg}`; };
     try {
-      const care = (await fetchCare([{ id: "x", name, latin, variety: $("plantVariety").value.trim() }])).x;
+      const care = (await fetchCare([{ id: "x", name, latin, variety }])).x;
       if (!care) { st.textContent = "Deze plant is niet herkend. Vul de gegevens zelf in."; return; }
-      const keepPrune = $("lockPruning").checked, keepFert = $("lockFertilizing").checked, keepBloom = $("lockBloom").checked;
-      if (!keepBloom) {
-        $("bloomStart").value = care.bloomStart ?? "";
-        $("bloomEnd").value = care.bloomEnd ?? "";
-      }
-      if (!keepPrune) {
-        Array.from($("pruneMonths").options).forEach(o => o.selected = care.pruneMonths.includes(Number(o.value)));
-        if (care.pruningAdvice) $("plantPruning").value = care.pruningAdvice;
-      }
-      if (!keepFert) {
-        if (care.fertilizing) $("plantFertilizing").value = care.fertilizing;
-        if (care.fertilizeMonths.length) Array.from($("fertMonths").options).forEach(o => o.selected = care.fertilizeMonths.includes(Number(o.value)));
-      }
-      if (care.soil) $("plantSoil").value = care.soil;
-      updateCareBlockSummary();
-      const kept = [keepBloom && "bloeiperiode", keepPrune && "snoeiadvies", keepFert && "bemestingsadvies"].filter(Boolean);
-      st.textContent = "Ingevuld met AI. Kijk het na en kies Opslaan." + (kept.length ? ` Vastgezet ${kept.join(" en ")} is niet aangepast.` : "");
-    } catch (err) { st.textContent = "Ophalen mislukt: " + err.message; }
+      st.textContent = "Ingevuld met AI. Kijk het na en kies Opslaan." + applyCareToForm(care);
+    } catch (err) { st.textContent = "Ophalen mislukt: " + err.message + " Probeer het later nog eens, of gebruik Via Claude bij Verzorging aanvullen."; }
     finally { $("careFetchBtn").disabled = false; careReport = () => {}; }
-  };
+  }
+  $("careFetchBtn").onclick = () => careFetchForForm(false);
 
   // Voor alle planten tegelijk.
-  const bloomEmpty = (p) => p.bloomStart == null || p.bloomEnd == null;
+  const bloomEmpty = (p) => (p.bloomStart == null || p.bloomEnd == null) && !p.noBloom;
   const pruneEmpty = (p) => !(p.pruningAdvice || "").trim() && !(p.pruneMonths || []).length;
   const fertEmpty = (p) => !(p.fertilizing || "").trim();
   const soilEmpty = (p) => !(p.soil || "").trim();
   const fertMonthsEmpty = (p) => !(p.fertilizeMonths || []).length && !/niet nodig/i.test(p.fertilizing || "");
-  const careTargets = (overwrite) => plants.filter(p => (p.name || p.latin) && (overwrite || (!p.lockBloom && bloomEmpty(p))
-    || (!p.lockPruning && pruneEmpty(p)) || (!p.lockFertilizing && (fertEmpty(p) || fertMonthsEmpty(p))) || soilEmpty(p)));
+  const careMissing = (p) => (!p.lockBloom && bloomEmpty(p)) || (!p.lockPruning && pruneEmpty(p))
+    || (!p.lockFertilizing && (fertEmpty(p) || fertMonthsEmpty(p))) || soilEmpty(p);
+  // fix-43: plants the AI did not recognise are skipped until they are edited (or "vervangen" is on).
+  const careTargets = (overwrite) => plants.filter(p => (p.name || p.latin) && (overwrite || (!p.careNotFound && careMissing(p))));
   // What to write for one plant: only empty fields, unless overwrite is on.
   function carePatch(p, c, overwrite) {
     const patch = {};
-    if (!p.lockBloom && (overwrite || bloomEmpty(p)) && c.bloomStart !== null) { patch.bloomStart = c.bloomStart; patch.bloomEnd = c.bloomEnd; }
+    if (!p.lockBloom && (overwrite || bloomEmpty(p))) {
+      if (c.bloomStart !== null) { patch.bloomStart = c.bloomStart; patch.bloomEnd = c.bloomEnd; patch.noBloom = false; }
+      else patch.noBloom = true; // fix-43: known to have no (visible) flowers, so it no longer counts as missing
+    }
     // A locked advice (and its months) is never touched by automatic fetching, not even with "vervangen".
     if (!p.lockPruning && (overwrite || pruneEmpty(p))) {
       if (c.pruneMonths.length) patch.pruneMonths = c.pruneMonths;
@@ -3699,7 +3814,17 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
     $("careSummary").textContent = n === 0 ? "Bij alle planten is de verzorging al ingevuld."
       : n === 1 ? "Voor 1 plant worden gegevens opgehaald." : `Voor ${n} planten worden gegevens opgehaald.`;
     $("careStartBtn").disabled = careBusy || n === 0;
-    $("careStartBtn").textContent = careBusy ? "Bezig\u2026" : "Ophalen";
+    $("careStartBtn").textContent = careBusy ? "Bezig\u2026" : careHadFailures ? "Opnieuw proberen" : "Ophalen";
+    updateCareAllBtn();
+  }
+  let careHadFailures = false;
+  // fix-43: the button on the Planten tab says how many plants still miss care information.
+  function updateCareAllBtn() {
+    const btn = $("careAllBtn");
+    if (!btn) return;
+    const n = careTargets(false).length;
+    btn.textContent = n ? `Verzorging aanvullen voor ${nPlants(n)}` : "Verzorging is compleet \u2713 \u00b7 opnieuw ophalen";
+    btn.className = n ? "btn-primary" : "btn-outline";
   }
   $("careAllBtn").onclick = () => {
     $("careOverwrite").checked = false;
@@ -3729,40 +3854,97 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
     log.appendChild(line);
     log.scrollTop = log.scrollHeight;
   }
+  // fix-43: first the plant library, then Gemini in groups of 3. A failing group is tried plant by plant; what still
+  // fails is tried once more at the end. Every plant is saved straight away, so stopping halfway loses nothing.
   $("careStartBtn").onclick = async () => {
     const overwrite = $("careOverwrite").checked;
     const targets = careTargets(overwrite);
     if (!targets.length || careBusy) return;
-    careBusy = true; careSummary();
+    careBusy = true; careHadFailures = false; careSummary();
     const head = $("careProgressText");
     $("careLog").innerHTML = "";
     $("careSpinner").style.display = "inline-block";
-    let done = 0, updated = 0, unknown = 0, step = "starten";
+    let done = 0, fromLib = 0, viaAi = 0, unknown = 0, step = "starten";
+    const failed = [];
+    let stopReason = "";
     const started = Date.now();
     const showHead = () => { head.textContent = `Bezig: ${done} van ${targets.length} planten klaar \u00b7 ${Math.round((Date.now() - started) / 1000)} s \u00b7 ${step}`; };
     const ticker = setInterval(showHead, 1000);
     careReport = (msg, isError) => { step = msg; careLogLine(msg, isError); showHead(); };
-    careReport(`Start: ${nPlants(targets.length)} in groepen van 10`);
+    const save = async (p, c) => {
+      const patch = carePatch(p, c, overwrite);
+      if (Object.keys(patch).length) await updateDoc(doc(plantsCol, p.id), patch);
+      return Object.keys(patch).length > 0;
+    };
     try {
-      for (let i = 0; i < targets.length; i += 10) {
-        const chunk = targets.slice(i, i + 10);
-        careReport(`Planten ${i + 1} t/m ${i + chunk.length} opvragen: ${chunk.map(p => p.name || p.latin).join(", ")}`);
-        const care = await fetchCare(chunk);
-        let n = 0;
-        for (const p of chunk) {
-          done++;
-          const c = care[p.id];
-          if (!c) { unknown++; continue; }
-          const patch = carePatch(p, c, overwrite);
-          if (Object.keys(patch).length) { await updateDoc(doc(plantsCol, p.id), patch); updated++; n++; }
-        }
-        careReport(`Opgeslagen: ${nPlants(n)} bijgewerkt in deze groep`);
+      // 1. the plant library
+      let lib = null;
+      try { lib = await loadPlantLib(); } catch { careReport("Plantenbibliotheek niet geladen; alles via AI", true); }
+      const rest = [];
+      for (const p of targets) {
+        const hit = lib && libFind(lib, p);
+        if (hit) { await save(p, libCare(hit.e)); fromLib++; done++; }
+        else rest.push(p);
       }
-      head.textContent = `Klaar: ${updated} ${updated === 1 ? "plant" : "planten"} bijgewerkt` + (unknown ? `, ${unknown} niet herkend` : "") + ".";
-      careLogLine(head.textContent);
+      careReport(`Uit de plantenbibliotheek: ${nPlants(fromLib)}` + (rest.length ? `; via AI: ${nPlants(rest.length)}` : ""));
+      // 2. the rest via Gemini
+      const ask = async (chunk) => {
+        const care = await fetchCare(chunk);
+        for (const p of chunk) {
+          const c = care[p.id];
+          done++;
+          if (!c) { unknown++; await updateDoc(doc(plantsCol, p.id), { careNotFound: true }); continue; }
+          await save(p, c); viaAi++;
+        }
+      };
+      const tryOne = async (chunk) => {
+        try { await ask(chunk); return true; }
+        catch (err) {
+          if (err.fatal) { stopReason = err.message; throw err; }
+          if (err.limit) {
+            careReport("De limiet van Gemini is bereikt; 30 seconden wachten", true);
+            await sleep(30000);
+            try { await ask(chunk); return true; }
+            catch (err2) { if (err2.fatal || err2.limit) { stopReason = err2.message; throw err2; } }
+          }
+          careReport(`Mislukt: ${chunk.map(p => p.name || p.latin).join(", ")} \u2014 ${err.message}`, true);
+          return false;
+        }
+      };
+      let i = 0;
+      try {
+        for (; i < rest.length; i += 3) {
+          const chunk = rest.slice(i, i + 3);
+          careReport(`AI: ${chunk.map(p => p.name || p.latin).join(", ")}`);
+          if (await tryOne(chunk)) continue;
+          if (chunk.length > 1) {
+            careReport("Deze planten los proberen");
+            for (const p of chunk) if (!(await tryOne([p]))) failed.push(p);
+          } else failed.push(chunk[0]);
+        }
+      } catch { failed.push(...rest.slice(i).filter(p => !failed.includes(p))); }
+      // 3. one more try for what failed, after a short pause
+      if (failed.length && !stopReason) {
+        careReport(`Nog ${nPlants(failed.length)} over; over 10 seconden een laatste poging`);
+        await sleep(10000);
+        for (const p of failed.slice()) {
+          try { if (await tryOne([p])) failed.splice(failed.indexOf(p), 1); } catch { break; }
+        }
+      }
+      const parts = [`${fromLib} uit de bibliotheek`, `${viaAi} via AI`];
+      if (unknown) parts.push(`${unknown} niet herkend`);
+      head.textContent = `Klaar: ${parts.join(", ")}.` + (failed.length ? ` Nog niet gelukt: ${failed.map(p => p.name || p.latin).join(", ")}.` : "")
+        + (stopReason ? ` Gestopt: ${stopReason}.` : "");
+      careLogLine(head.textContent, failed.length > 0);
+      careHadFailures = failed.length > 0;
+      if (careHadFailures) {
+        careLogLine("Tik op Opnieuw proberen, of laat Claude de ontbrekende planten aanvullen (hieronder).");
+        $("careClaudeBlock").open = true;
+      }
     } catch (err) {
       head.textContent = `Gestopt na ${done} van ${targets.length}: ${err.message}.`;
       careLogLine(head.textContent, true);
+      careHadFailures = true;
     } finally {
       clearInterval(ticker);
       careReport = () => {};
@@ -4153,7 +4335,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-42", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-43", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
