@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening; fix-44: vorige versies en herstellen; fix-43: plantenbibliotheek en verzorging aanvullen -->
+<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening; fix-44: vorige versies en herstellen; fix-43: plantenbibliotheek en verzorging aanvullen; fix-45: herkennen met meer foto's, wat er op de foto staat en verfijnen met kenmerken -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -102,14 +102,18 @@
   <h2 id="plant">Plant toevoegen of bewerken</h2>
   <p>Het plantvenster heeft drie tabbladen:</p>
   <ul>
-    <li><b>Plant</b> &ndash; naam, Latijnse naam, variëteit of kleur, soort, plantdatum en tot <b>3 foto's</b>, bijvoorbeeld in verschillende seizoenen. Met <b>Maak foto</b> open je direct de camera; met <b>Kies foto</b> kies je een bestaande foto. Bij elke foto staat het seizoen (dat kun je aanpassen); de <b>hoofdfoto</b> zie je in de lijst en de kalender. Hier staan ook de knoppen om de plant te <a href="#herkennen">herkennen of op te zoeken</a>.</li>
+    <li><b>Plant</b> &ndash; naam, Latijnse naam, variëteit of kleur, soort, plantdatum en tot <b>3 foto's</b>, bijvoorbeeld in verschillende seizoenen. Met <b>Maak foto</b> open je direct de camera; met <b>Kies foto</b> kies je een bestaande foto. Bij elke foto staat het seizoen en wat erop staat (blad, bloem, vrucht, schors of hele plant); beide kun je aanpassen. De <b>hoofdfoto</b> zie je in de lijst en de kalender. Hier staan ook de knoppen om de plant te <a href="#herkennen">herkennen of op te zoeken</a>.</li>
     <li><b>Locatie</b> &ndash; het tuindeel en het plantvak, dat je op het kaartje aanwijst, plus een notitie over de plek.</li>
     <li><b>Verzorging</b> &ndash; snoeien, bemesten, bloei en groeiplek (grondsoort en zon). Maanden kies je met de knopjes.</li>
   </ul>
 
   <h2 id="herkennen">Herkennen en opzoeken</h2>
   <h3>Herkennen op foto</h3>
-  <p>Laat <b>Pl@ntNet</b> of <b>ObsIdentify</b> (Naturalis) raden welke plant het is. De app gebruikt daarvoor de foto's van de plant, en eventueel een extra foto die je bij het herkennen kiest. Pl@ntNet bekijkt alle foto's samen, wat de herkenning betrouwbaarder maakt; ObsIdentify gebruikt alleen de eerste. Bij elke suggestie zie je voorbeeldfoto's om te vergelijken. Pl@ntNet heeft een eigen gratis sleutel nodig (zie <a href="#sleutels">sleutels</a>); ObsIdentify werkt zonder sleutel, met een limiet van ongeveer tien herkenningen per dag.</p>
+  <p>Laat <b>Pl@ntNet</b> of <b>ObsIdentify</b> (Naturalis) raden welke plant het is. De app gebruikt daarvoor de foto's van de plant, plus <b>extra foto's</b> die je bij het herkennen maakt of kiest (samen maximaal vijf). Pl@ntNet bekijkt alle foto's samen, wat de herkenning betrouwbaarder maakt; ObsIdentify gebruikt alleen de eerste. Extra foto's worden niet bij de plant bewaard. Alleen als de plant nog geen foto heeft, wordt de eerste extra foto de plantfoto zodra je een suggestie kiest.</p>
+  <p><b>Tip:</b> geef bij elke foto aan wat erop staat (<b>blad, bloem, vrucht, schors</b> of <b>hele plant</b>). Pl@ntNet herkent dan beter. Maak bij twijfel een close-up van een blad én van een bloem.</p>
+  <h3>Verfijnen met kenmerken</h3>
+  <p>Klopt geen enkele suggestie? Open na het herkennen <b>Verfijnen met kenmerken</b> en vul in wat je ziet: bloemkleur, bloeimaanden, bladvorm, wintergroen, hoogte, standplaats en wat verder opvalt. Met <b>Verfijnen met AI</b> bekijkt Google Gemini je foto's, de suggesties en je kenmerken en geeft maximaal drie soorten met uitleg waarom ze wel of niet passen. Liever via Claude? Kies <b>Opdracht kopiëren voor Claude</b>, plak de opdracht in een chat met Claude, voeg je foto's toe en plak het antwoord terug. Je kiest daarna zelf de juiste soort; vergelijk met de voorbeeldfoto's.</p>
+  <p> Bij elke suggestie zie je voorbeeldfoto's om te vergelijken. Pl@ntNet heeft een eigen gratis sleutel nodig (zie <a href="#sleutels">sleutels</a>); ObsIdentify werkt zonder sleutel, met een limiet van ongeveer tien herkenningen per dag.</p>
   <h3>Opzoeken met AI</h3>
   <p>Vinden die diensten de plant niet goed, typ dan de naam in of maak een foto van het <b>plantkaartje</b>. De AI (Google Gemini) leest eerst wat er op het kaartje staat en neemt dat over; alleen wat ontbreekt wordt aangevuld. Wat van het kaartje komt, wordt automatisch <a href="#vastzetten">vastgezet</a>.</p>
   <h3>Via Claude</h3>

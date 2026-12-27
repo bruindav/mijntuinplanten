@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- fix-29: privacyverklaring en disclaimer voor Mijn Tuin; fix-31: tuindelen; fix-35: meerdere foto's per plant; fix-40: AI-tekening; fix-42: wat er bewaard wordt bijgewerkt; fix-44: vorige versies van de tuindelen; fix-43: plantenbibliotheek -->
+<!-- fix-29: privacyverklaring en disclaimer voor Mijn Tuin; fix-31: tuindelen; fix-35: meerdere foto's per plant; fix-40: AI-tekening; fix-42: wat er bewaard wordt bijgewerkt; fix-44: vorige versies van de tuindelen; fix-43: plantenbibliotheek; fix-45: extra herkenfoto's en verfijnen met kenmerken -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -85,9 +85,9 @@
   <h2 id="derden">Diensten van derden</h2>
   <p>Voor een aantal functies maakt je apparaat rechtstreeks verbinding met een externe dienst. Die ziet daarbij onvermijdelijk je <b>IP-adres</b> en de gegevens die voor het verzoek nodig zijn. Elke dienst heeft een eigen privacybeleid.</p>
   <ul>
-    <li><b>Pl@ntNet</b> &ndash; alleen als je kiest voor herkennen met Pl@ntNet. Ontvangt de <b>foto's van de plant</b> (maximaal vijf) en je Pl@ntNet-sleutel.</li>
+    <li><b>Pl@ntNet</b> &ndash; alleen als je kiest voor herkennen met Pl@ntNet. Ontvangt de <b>foto's van de plant</b> en de extra foto's die je bij het herkennen kiest (samen maximaal vijf), wat er op elke foto staat (blad, bloem ...) en je Pl@ntNet-sleutel. Extra foto's bewaart de app niet bij je plant, behalve de eerste als de plant nog geen foto had en je een suggestie kiest. Foto's worden in de app verkleind en opnieuw opgeslagen, waardoor locatiegegevens (EXIF/GPS) er niet in zitten.</li>
     <li><b>ObsIdentify</b> (Naturalis / Observation.org, via biodiversityanalysis.eu) &ndash; alleen als je kiest voor herkennen met ObsIdentify. Ontvangt de <b>foto van de plant</b>.</li>
-    <li><b>Google Gemini</b> &ndash; alleen bij <b>Opzoeken met AI</b>, en bij <b>Verzorging ophalen</b> voor planten die niet in de plantenbibliotheek van de app staan (de bibliotheek zit in de app zelf; daarvoor gaat er niets naar buiten). Ontvangt de <b>plantnaam</b> (en Latijnse naam en variëteit) en, als je die kiest, de <b>foto van het plantkaartje</b>, samen met je Gemini-sleutel. Bij gratis gebruik van de Gemini API kan Google ingestuurde gegevens gebruiken om zijn diensten te verbeteren; zie de voorwaarden van Google.</li>
+    <li><b>Google Gemini</b> &ndash; alleen bij <b>Opzoeken met AI</b>, en bij <b>Verzorging ophalen</b> voor planten die niet in de plantenbibliotheek van de app staan (de bibliotheek zit in de app zelf; daarvoor gaat er niets naar buiten). Ontvangt de <b>plantnaam</b> (en Latijnse naam en variëteit) en, als je die kiest, de <b>foto van het plantkaartje</b>, samen met je Gemini-sleutel. Bij <b>Verfijnen met kenmerken</b> ontvangt Gemini de <b>herkenfoto's</b> (maximaal vijf), de suggesties van de herkenning en de <b>kenmerken die je invult</b>. Bij gratis gebruik van de Gemini API kan Google ingestuurde gegevens gebruiken om zijn diensten te verbeteren; zie de voorwaarden van Google.</li>
     <li><b>AI-tekening</b> &ndash; alleen als je zelf je luchtfoto met de opdracht deelt of plakt in een AI-app zoals Grok, ChatGPT of Gemini. De app maakt zelf geen verbinding; wat je daar deelt valt onder de voorwaarden van die app.</li>
     <li><b>Claude</b> &ndash; alleen als je zelf de opdracht kopieert en in een chat met Claude plakt. De app maakt zelf geen verbinding met Claude; wat je daar plakt of meestuurt, valt onder de voorwaarden van Anthropic.</li>
     <li><b>iNaturalist en GBIF</b> &ndash; voor voorbeeldfoto's en Nederlandse plantnamen. Ontvangen alleen een <b>Latijnse plantnaam</b> of soortnummer, geen foto's van jou.</li>
@@ -110,7 +110,7 @@
   <div class="card warn">
     <p><b>Gebruik op eigen risico.</b> Mijn Tuin is een hobbyproject en wordt geleverd zoals het is, zonder garanties.</p>
     <ul>
-      <li><b>Plantherkenning</b> &ndash; Pl@ntNet en ObsIdentify geven een suggestie, geen zekerheid. Vergelijk met de voorbeeldfoto's en het plantkaartje.</li>
+      <li><b>Plantherkenning</b> &ndash; Pl@ntNet, ObsIdentify en het verfijnen met AI geven een suggestie, geen zekerheid. Vergelijk met de voorbeeldfoto's en het plantkaartje.</li>
       <li><b>AI-advies</b> &ndash; snoei-, bemestings- en bloei-informatie en de gewenste grondsoort komen uit de plantenbibliotheek van de app of worden opgezocht door AI (Google Gemini of Claude). De bibliotheek geeft algemeen advies per soort, of per geslacht als de soort er niet in staat. AI kan zich vergissen, kan informatie verzinnen en houdt geen rekening met jouw tuin, grond of het weer. Gebruik het als hulpmiddel en vraag bij twijfel een kweker of hovenier.</li>
       <li><b>Giftige planten en eetbaarheid</b> &ndash; vertrouw nooit op de app of op AI om te bepalen of een plant eetbaar, giftig of veilig is voor kinderen en huisdieren.</li>
       <li><b>Bestrijdings- en meststoffen</b> &ndash; volg altijd de gebruiksaanwijzing op de verpakking en de regels die daarvoor gelden.</li>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-44 -->
+<!-- fix-45 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -585,6 +585,23 @@
   }
   .identify-box .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   #idPreview{width:56px;height:56px;border-radius:8px;object-fit:cover;display:none;}
+  /* fix-45: extra herkenfoto's en verfijnen */
+  .id-extra{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;}
+  .id-extra .x{width:96px;display:flex;flex-direction:column;gap:3px;}
+  .id-extra img{width:96px;height:70px;object-fit:cover;border-radius:7px;border:1px solid var(--line);}
+  .id-extra select,.photo-slot select.organ{font:inherit;font-size:0.7rem;padding:2px 3px;border:1px solid var(--line);border-radius:6px;background:#fff;}
+  .id-extra .rm{font:inherit;font-size:0.68rem;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;color:var(--danger,#A8462F);}
+  .id-add{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px;}
+  .id-add button{padding:6px 10px;font-size:0.76rem;}
+  .refine{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:0.8rem;}
+  .refine summary{font-weight:600;color:var(--moss);cursor:pointer;}
+  .refine .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px;margin:8px 0;}
+  .refine label{display:flex;flex-direction:column;gap:3px;font-size:0.72rem;color:#5b5b52;}
+  .refine input,.refine select,.refine textarea{font:inherit;font-size:0.8rem;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%;min-width:0;box-sizing:border-box;}
+  .refine .full{grid-column:1 / -1;}
+  .refine .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+  .refine .acts button{padding:6px 10px;font-size:0.76rem;}
+  .sug-why{font-size:0.76rem;color:#4a4a40;margin:4px 0 2px;line-height:1.4;}
   .suggestion{padding:8px;border-radius:8px;font-size:0.82rem;background:white;border:1px solid var(--line);margin-bottom:6px;}
   .sug-head{display:flex;justify-content:space-between;align-items:center;gap:8px;}
   .sug-head .nm{flex:1;min-width:0;}
@@ -806,13 +823,40 @@
         </select>
       </div>
       <p id="idUses"></p>
+      <div class="id-extra" id="idExtra"></div>
+      <div class="id-add">
+        <button class="btn-outline" type="button" id="idCameraBtn">📷 Extra foto maken</button>
+        <button class="btn-outline" type="button" id="idPickBtn">Extra foto's kiezen</button>
+        <input type="file" id="idPhotoCamera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="idPhotoInput" accept="image/*" multiple hidden>
+      </div>
       <div class="row">
         <img id="idPreview">
-        <input type="file" id="idPhotoInput" accept="image/*">
         <button class="btn-outline" id="identifyBtn">Herken plant</button>
       </div>
-      <div id="idResults" style="margin-top:8px;"></div>
       <div id="idStatus" style="font-size:0.78rem;color:#8a8a78;margin-top:6px;"></div>
+      <div id="idResults" style="margin-top:8px;"></div>
+      <details class="refine" id="refineBox" style="display:none;"><!-- fix-45 -->
+        <summary>Klopt geen enkele suggestie? Verfijnen met kenmerken</summary>
+        <p style="margin:6px 0 0;color:#5b5b52;">Vul in wat je ziet. De AI bekijkt je foto's, de suggesties van Pl@ntNet en je kenmerken, en kiest de best passende soort, of noemt een andere.</p>
+        <div class="grid2">
+          <label>Bloemkleur<input type="text" id="rfColor" placeholder="bv. lichtblauw"></label>
+          <label>Bloeit in<input type="text" id="rfBloom" placeholder="bv. juni-augustus"></label>
+          <label>Bladvorm<input type="text" id="rfLeaf" placeholder="bv. smal, gezaagd"></label>
+          <label>Wintergroen?<select id="rfEver"><option value="">weet niet</option><option>ja</option><option>nee</option></select></label>
+          <label>Hoogte<input type="text" id="rfHeight" placeholder="bv. 1,5 m"></label>
+          <label>Standplaats<select id="rfSun"><option value="">weet niet</option><option>zon</option><option>halfschaduw</option><option>schaduw</option></select></label>
+          <label class="full">Wat valt verder op?<textarea id="rfOther" rows="2" placeholder="bv. ruikt naar citroen, stekels, groeit als klimmer"></textarea></label>
+        </div>
+        <div class="acts">
+          <button class="btn-primary" type="button" id="refineBtn">Verfijnen met AI</button>
+          <button class="btn-outline" type="button" id="refineClaudeBtn">Opdracht kopiëren voor Claude</button>
+        </div>
+        <textarea id="refineClaudeText" rows="3" placeholder="Plak hier het antwoord van Claude" aria-label="Antwoord van Claude" style="width:100%;margin-top:6px;"></textarea>
+        <div class="acts"><button class="btn-outline" type="button" id="refineClaudeUseBtn">Antwoord gebruiken</button></div>
+        <div id="refineStatus" style="font-size:0.78rem;color:#5b5b52;margin-top:6px;"></div>
+        <div id="refineResults" style="margin-top:6px;"></div>
+      </details>
     </div>
         </div>
       </details>
@@ -1073,12 +1117,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-44</footer>
+<footer class="app-version mono">versie fix-45</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-45: herkennen: per foto aangeven wat erop staat, meerdere extra foto's, en verfijnen met kenmerken via AI
   // fix-44: tuindelen veilig: Instellingen opslaan schrijft de tuindelen alleen als je ze wijzigde en houdt kleuren en
   //         andere gegevens; niet opslaan voordat de tuin geladen is; vorige versies bewaard en terug te zetten; herstellen
   // fix-43: plantenbibliotheek (eerst eigen bibliotheek, dan Gemini), Gemini zonder 'nadenken' en met vast antwoordformaat,
@@ -3296,7 +3341,9 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     Array.from($("fertMonths").options).forEach(o => o.selected = (plant?.fertilizeMonths || []).includes(Number(o.value)));
     $("plantPhotoInput").value = "";
     $("idPhotoInput").value = "";
-    idPhotoDataUrl = null;
+    idPhotoDataUrl = null; idExtra = []; renderIdExtra(); // fix-45
+    $("refineBox").style.display = "none"; $("refineBox").open = false; $("refineResults").innerHTML = ""; $("refineStatus").textContent = "";
+    lastSuggestions = [];
     plantPhotos = photosOf(plant).map(ph => ({ ...ph }));
     renderPhotoSlots();
     formNoBloom = !!(plant && plant.noBloom); // fix-43
@@ -3338,11 +3385,15 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
       slot.className = "photo-slot";
       slot.innerHTML = `<img alt="Foto ${i + 1}">
         <select aria-label="Seizoen van foto ${i + 1}"><option value="">Seizoen?</option>${SEASONS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
+        <select class="organ" aria-label="Wat staat er op foto ${i + 1}">${ORGANS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
         <div class="ps-acts">${i === 0 ? '<span class="main-badge">Hoofdfoto</span>' : '<button type="button" data-act="main" title="Als hoofdfoto gebruiken in lijst en kalender">Hoofdfoto</button>'}<button type="button" class="ps-del" data-act="del" aria-label="Foto ${i + 1} weghalen" title="Foto weghalen">✕</button></div>`;
       slot.querySelector("img").src = ph.src;
       const sel = slot.querySelector("select");
       sel.value = ph.season || "";
       sel.onchange = () => { ph.season = sel.value; };
+      const org = slot.querySelector("select.organ"); // fix-45
+      org.value = ph.organ || "";
+      org.onchange = () => { ph.organ = org.value; };
       slot.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
         if (b.dataset.act === "main") plantPhotos.unshift(plantPhotos.splice(i, 1)[0]);
         else plantPhotos.splice(i, 1);
@@ -3405,7 +3456,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     };
     data.noBloom = bloomStart === null && formNoBloom; // fix-43
     data.careNotFound = false; // fix-43: after an edit (maybe a better name) the plant may be looked up again
-    data.photos = plantPhotos.map(ph => ({ src: ph.src, season: ph.season || "" }));
+    data.photos = plantPhotos.map(ph => ({ src: ph.src, season: ph.season || "", organ: ph.organ || "" }));
     data.photo = plantPhotos.length ? plantPhotos[0].src : "";
 
     try {
@@ -3425,44 +3476,73 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   };
 
   // ---------- Pl@ntNet / ObsIdentify identification ----------
-  let idPhotoDataUrl = null;
-  $("idPhotoInput").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    idPhotoDataUrl = await fileToDataURL(file, 900);
-    const preview = $("idPreview");
-    preview.src = idPhotoDataUrl;
-    preview.style.display = "block";
+  // fix-45: several extra photos for recognition, each with what is on it (blad, bloem ...). They are not kept with
+  // the plant, except the first one when the plant has no photo yet and you choose a suggestion.
+  let idPhotoDataUrl = null; // the first photo used, shown next to the examples when comparing
+  let idExtra = [];          // [{ src, organ }]
+  let lastSuggestions = [];  // [{ latin, common, score }] of the last recognition, for refining
+  const ORGANS = [["", "Blad, bloem?"], ["leaf", "Blad"], ["flower", "Bloem"], ["fruit", "Vrucht"], ["bark", "Schors/stam"], ["habit", "Hele plant"]];
+  const MAX_ID = 5; // Pl@ntNet takes up to 5 photos of the same plant
+  function renderIdExtra() {
+    const box = $("idExtra");
+    box.innerHTML = "";
+    idExtra.forEach((ph, i) => {
+      const d = document.createElement("div");
+      d.className = "x";
+      d.innerHTML = `<img alt="Extra foto ${i + 1}"><select aria-label="Wat staat er op extra foto ${i + 1}">${ORGANS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button type="button" class="rm">✕ weg</button>`;
+      d.querySelector("img").src = ph.src;
+      const sel = d.querySelector("select");
+      sel.value = ph.organ || "";
+      sel.onchange = () => { ph.organ = sel.value; };
+      d.querySelector(".rm").onclick = () => { idExtra.splice(i, 1); renderIdExtra(); };
+      box.appendChild(d);
+    });
+    const full = idExtra.length >= MAX_ID;
+    $("idCameraBtn").disabled = full; $("idPickBtn").disabled = full;
+    idPhotoDataUrl = (idExtra[0] || plantPhotos[0] || {}).src || null;
     renderIdUses();
-  };
-  // Photos used for recognition: an extra photo chosen here first, then the photos of the plant (fix-35).
-  function idImages() {
-    const list = plantPhotos.map(ph => ph.src);
-    if (idPhotoDataUrl && !list.includes(idPhotoDataUrl)) list.unshift(idPhotoDataUrl);
-    return list;
   }
+  async function addIdPhotos(files) {
+    for (const file of files) {
+      if (idExtra.length >= MAX_ID) { toast(`Maximaal ${MAX_ID} extra foto's`); break; }
+      try { idExtra.push({ src: await fileToDataURL(file, 1000), organ: "" }); } catch {}
+    }
+    renderIdExtra();
+  }
+  $("idCameraBtn").onclick = () => $("idPhotoCamera").click();
+  $("idPickBtn").onclick = () => $("idPhotoInput").click();
+  $("idPhotoInput").onchange = (e) => { addIdPhotos([...e.target.files]); e.target.value = ""; };
+  $("idPhotoCamera").onchange = (e) => { addIdPhotos([...e.target.files]); e.target.value = ""; };
+  // Photos used for recognition: the extra photos first, then the photos of the plant; at most 5.
+  function idPhotos() {
+    const list = [...idExtra, ...plantPhotos.map(ph => ({ src: ph.src, organ: ph.organ || "" }))];
+    const seen = new Set();
+    return list.filter(ph => ph.src && !seen.has(ph.src) && seen.add(ph.src)).slice(0, MAX_ID);
+  }
+  const idImages = () => idPhotos().map(ph => ph.src);
   function renderIdUses() {
-    const n = plantPhotos.length, extra = idPhotoDataUrl && !plantPhotos.some(ph => ph.src === idPhotoDataUrl);
-    $("idUses").textContent = !n && !extra ? "Voeg hierboven foto's van de plant toe, of kies hieronder een foto om te herkennen."
-      : `Herkent met ${extra ? "de gekozen foto" : ""}${extra && n ? " en " : ""}${n ? (n === 1 ? "de foto van deze plant" : `de ${n} foto's van deze plant`) : ""}. Pl@ntNet gebruikt alle foto's samen; ObsIdentify alleen de eerste.`;
+    const n = plantPhotos.length, x = idExtra.length;
+    const total = Math.min(n + x, MAX_ID);
+    $("idUses").textContent = !n && !x ? "Voeg hierboven foto's van de plant toe, of maak of kies hieronder extra foto's om te herkennen."
+      : `Herkent met ${total} foto${total === 1 ? "" : "'s"}${x ? ` (${x} extra)` : ""}. Geef bij elke foto aan wat erop staat (blad, bloem, vrucht ...); dat maakt de herkenning beter. Pl@ntNet gebruikt alle foto's samen; ObsIdentify alleen de eerste.`;
   }
   async function toBlob(src) { return (await fetch(src)).blob(); }
 
   function adoptSuggestion(latin, common) {
     $("plantLatin").value = latin;
     $("plantName").value = common || latin;
-    if (idPhotoDataUrl && plantPhotos.length < MAX_PHOTOS && !plantPhotos.some(ph => ph.src === idPhotoDataUrl)) {
-      plantPhotos.push({ src: idPhotoDataUrl, season: seasonOf(new Date()) });
+    if (!plantPhotos.length && idExtra.length) { // fix-45: only when the plant has no photo yet
+      plantPhotos.push({ src: idExtra[0].src, season: seasonOf(new Date()), organ: idExtra[0].organ || "" });
       renderPhotoSlots();
     }
     toast("Naam overgenomen");
   }
 
   // One suggestion with example photos. Photos come from Pl@ntNet when it sends them, otherwise from iNaturalist.
-  function renderSuggestion(container, latin, common, scorePct, images) {
+  function renderSuggestion(container, latin, common, scorePct, images, why) {
     const div = document.createElement("div");
     div.className = "suggestion";
-    div.innerHTML = `<div class="sug-head"><span class="nm"><i>${escapeHtml(latin)}</i>${common ? " \u2014 " + escapeHtml(common) : ""}</span><span class="score">${scorePct}</span><button class="btn-outline" type="button">Kies</button></div><div class="sug-photos"><span class="none">Voorbeeldfoto's laden\u2026</span></div>`;
+    div.innerHTML = `<div class="sug-head"><span class="nm"><i>${escapeHtml(latin)}</i>${common ? " \u2014 " + escapeHtml(common) : ""}</span><span class="score">${escapeHtml(scorePct)}</span><button class="btn-outline" type="button">Kies</button></div>${why ? `<div class="sug-why">${escapeHtml(why)}</div>` : ""}<div class="sug-photos"><span class="none">Voorbeeldfoto's laden\u2026</span></div>`;
     div.querySelector("button").onclick = () => adoptSuggestion(latin, common);
     container.appendChild(div);
     const strip = div.querySelector(".sug-photos");
@@ -3544,19 +3624,22 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   async function identifyWithPlantNet(statusEl, container) {
     const key = localStorage.getItem("plantnetApiKey");
     if (!key) { statusEl.textContent = ""; toast("Vul eerst je Pl@ntNet API-key in bij Instellingen"); return; }
-    const form = new FormData();
-    let count = 0;
-    for (const src of idImages().slice(0, 5)) { // Pl@ntNet takes up to 5 photos of the same plant
-      try { form.append("images", await toBlob(src), `photo${count + 1}.jpg`); form.append("organs", "auto"); count++; } catch {}
-    }
-    if (!count) throw new Error("de foto's konden niet worden gelezen");
-    const res = await fetch(`https://my-api.plantnet.org/v2/identify/all?lang=nl&include-related-images=true&api-key=${encodeURIComponent(key)}`, {
-      method: "POST", body: form
-    });
+    // fix-45: tell Pl@ntNet what is on each photo; if it does not accept that, once more with "auto" for all.
+    const photos = [];
+    for (const ph of idPhotos()) { try { photos.push({ blob: await toBlob(ph.src), organ: ph.organ || "auto" }); } catch {} }
+    if (!photos.length) throw new Error("de foto's konden niet worden gelezen");
+    const send = (useOrgans) => {
+      const form = new FormData();
+      photos.forEach((ph, i) => { form.append("images", ph.blob, `photo${i + 1}.jpg`); form.append("organs", useOrgans ? ph.organ : "auto"); });
+      return fetch(`https://my-api.plantnet.org/v2/identify/all?lang=nl&include-related-images=true&api-key=${encodeURIComponent(key)}`, { method: "POST", body: form });
+    };
+    let res = await send(true);
+    if (res.status === 400 && photos.some(ph => ph.organ !== "auto")) res = await send(false);
     if (!res.ok) throw new Error("Pl@ntNet gaf een fout (" + res.status + ")");
     const json = await res.json();
     const results = (json.results || []).slice(0, 5);
-    if (!results.length) { statusEl.textContent = "Geen suggesties gevonden."; return; }
+    lastSuggestions = results.map(r => ({ latin: r.species.scientificNameWithoutAuthor, common: (r.species.commonNames || [])[0] || "", score: Math.round(r.score * 100) }));
+    if (!results.length) { statusEl.textContent = "Geen suggesties gevonden. Probeer andere foto's of verfijn met kenmerken (hieronder)."; return; }
     statusEl.textContent = "Kies de juiste soort:";
     results.forEach(r => {
       const common = (r.species.commonNames || [])[0] || "";
@@ -3580,7 +3663,8 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     }
     const json = await res.json();
     const items = (json.predictions?.[0]?.taxa?.items || []).slice(0, 5);
-    if (!items.length) { statusEl.textContent = "Geen suggesties gevonden."; return; }
+    lastSuggestions = items.map(it => ({ latin: it.scientific_name, common: "", score: Math.round(it.probability * 100) }));
+    if (!items.length) { statusEl.textContent = "Geen suggesties gevonden. Probeer andere foto's of verfijn met kenmerken (hieronder)."; return; }
     statusEl.textContent = "Namen ophalen bij GBIF...";
     for (const it of items) {
       const common = await fetchDutchNameFromGbif(it.scientific_name_id);
@@ -3597,12 +3681,91 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     const nImg = source === "obsidentify" ? 1 : Math.min(idImages().length, 5);
     statusEl.textContent = `Bezig met herkennen (${nImg} foto${nImg === 1 ? "" : "'s"})...`;
     container.innerHTML = "";
+    lastSuggestions = [];
+    $("refineResults").innerHTML = ""; $("refineStatus").textContent = "";
     try {
       if (source === "obsidentify") await identifyWithObsIdentify(statusEl, container);
       else await identifyWithPlantNet(statusEl, container);
     } catch (err) {
-      statusEl.textContent = "Herkennen mislukt: " + err.message;
+      statusEl.textContent = "Herkennen mislukt: " + err.message + " Je kunt ook verfijnen met kenmerken (hieronder).";
     }
+    $("refineBox").style.display = ""; // fix-45
+  };
+
+  // ---------- Verfijnen met kenmerken (fix-45) ----------
+  // A second opinion: the AI looks at the photos, the suggestions and what you describe, and picks the best match.
+  function refineTraits() {
+    const t = [];
+    const add = (label, id) => { const v = $(id).value.trim(); if (v) t.push(`${label}: ${v}`); };
+    add("Bloemkleur", "rfColor"); add("Bloeit in", "rfBloom"); add("Bladvorm", "rfLeaf"); add("Wintergroen", "rfEver");
+    add("Hoogte", "rfHeight"); add("Standplaats", "rfSun"); add("Verder", "rfOther");
+    return t;
+  }
+  function refinePrompt(forClaude) {
+    const traits = refineTraits();
+    const n = idPhotos().length;
+    const organName = Object.fromEntries(ORGANS);
+    const photoInfo = idPhotos().map((ph, i) => `foto ${i + 1}: ${ph.organ ? organName[ph.organ].toLowerCase() : "niet aangegeven"}`).join("; ");
+    const sug = lastSuggestions.length ? lastSuggestions.map(s => `- ${s.latin}${s.common ? " (" + s.common + ")" : ""}: ${s.score}%`).join("\n") : "- (geen suggesties)";
+    return `Je bent een ervaren hovenier en plantenkenner in Nederland. Bepaal welke plant dit is.
+${forClaude ? `Ik voeg ${n} foto${n === 1 ? "" : "'s"} van de plant toe in deze chat.` : `Er ${n === 1 ? "is 1 foto" : `zijn ${n} foto's`} van de plant bijgevoegd.`}${n ? ` Wat erop staat: ${photoInfo}.` : ""}
+Het is een plant in een tuin in Nederland; het kan een gekweekte soort of cultivar zijn.
+
+Suggesties van de herkenningsapp (met zekerheid):
+${sug}
+
+Kenmerken volgens de eigenaar:
+${traits.length ? traits.map(t => "- " + t).join("\n") : "- (geen opgegeven)"}
+
+Kies de best passende soort. Past geen van de suggesties goed bij de foto's en kenmerken, noem dan een andere soort. Geef maximaal 3 mogelijkheden, de beste eerst.
+Antwoord alleen met JSON in deze vorm, zonder andere tekst:
+{"keuzes": [{"latijn": "Latijnse naam", "naam": "Nederlandse naam", "zekerheid": "hoog|middel|laag", "waarom": "korte uitleg in het Nederlands: welke kenmerken passen en welke niet"}]}`;
+  }
+  const REFINE_SCHEMA = { type: "OBJECT", properties: { keuzes: { type: "ARRAY", items: { type: "OBJECT", properties: {
+    latijn: { type: "STRING" }, naam: { type: "STRING" }, zekerheid: { type: "STRING" }, waarom: { type: "STRING" } }, required: ["latijn"] } } }, required: ["keuzes"] };
+  function parseRefine(text) {
+    const t = String(text || "");
+    const a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a < 0 || b < a) throw new Error("geen JSON");
+    const o = JSON.parse(t.slice(a, b + 1));
+    const list = (Array.isArray(o.keuzes) ? o.keuzes : []).filter(k => k && k.latijn).slice(0, 3);
+    if (!list.length) throw new Error("geen keuzes");
+    return list;
+  }
+  function showRefine(list) {
+    const box = $("refineResults");
+    box.innerHTML = "";
+    list.forEach(k => renderSuggestion(box, String(k.latijn), String(k.naam || ""), "AI: " + String(k.zekerheid || "?"), null, String(k.waarom || "")));
+    $("refineStatus").textContent = "Advies van de AI. Vergelijk met de voorbeeldfoto's en kies zelf.";
+  }
+  $("refineBtn").onclick = async () => {
+    const st = $("refineStatus");
+    if (!idPhotos().length && !refineTraits().length) { st.textContent = "Voeg foto's toe of vul kenmerken in."; return; }
+    $("refineBtn").disabled = true;
+    const started = Date.now();
+    careReport = (msg) => { st.textContent = `Bezig (${Math.round((Date.now() - started) / 1000)} s): ${msg}`; };
+    careReport("foto's en kenmerken bekijken");
+    try {
+      const parts = [{ text: refinePrompt(false) }];
+      for (const ph of idPhotos()) parts.push({ inline_data: { mime_type: "image/jpeg", data: ph.src.split(",")[1] } });
+      const text = await geminiGenerate(parts, { schema: REFINE_SCHEMA });
+      let list;
+      try { list = parseRefine(text); } catch { throw new Error("het antwoord van de AI was niet leesbaar"); }
+      showRefine(list);
+    } catch (err) {
+      st.textContent = "Verfijnen mislukt: " + err.message + ". Probeer het via Claude.";
+    } finally { $("refineBtn").disabled = false; careReport = () => {}; }
+  };
+  $("refineClaudeBtn").onclick = async () => {
+    const text = refinePrompt(true);
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { const ta = $("refineClaudeText"); ta.value = text; ta.focus(); ta.select(); try { ok = document.execCommand("copy"); } catch {} ta.value = ""; }
+    $("refineStatus").textContent = ok ? "Opdracht gekopieerd. Plak hem in een chat met Claude, voeg je foto's toe en plak het antwoord hieronder." : "Kopiëren lukte niet automatisch.";
+  };
+  $("refineClaudeUseBtn").onclick = () => {
+    try { showRefine(parseRefine($("refineClaudeText").value)); }
+    catch { $("refineStatus").textContent = "Dit antwoord kan ik niet lezen. Plak het hele antwoord, met de accolades { }."; }
   };
 
   // ---------- Bloei en snoei ophalen met AI (Google Gemini) ----------
@@ -4478,7 +4641,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-44", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-45", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
