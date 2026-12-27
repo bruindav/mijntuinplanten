@@ -1810,9 +1810,13 @@
   $("repairBtn").onclick = async () => {
     const plan = repairPlan();
     if (!plan) return;
-    const parts = JSON.parse(JSON.stringify(gardenData.parts));
+    let parts = JSON.parse(JSON.stringify(gardenData.parts));
+    // An untouched starting tuindeel ("Mijn tuin", no vakken, kleuren, achtergrond or plants of its own) is replaced.
+    parts = parts.filter(t => !(t.id === "tuin" && !(t.vakken || []).length && !Object.keys(t.colors || {}).length
+      && !backgrounds[t.id] && !plants.some(p => p.zone === t.id)));
     const legacy = legacyParts();
-    for (const id of plan.missing.keys()) {
+    const order = ["voortuin", "achtertuin"];
+    for (const id of [...plan.missing.keys()].sort((a, b) => { const r = (id) => order.includes(id) ? order.indexOf(id) : 99; return r(a) - r(b); })) {
       const old = legacy.find(t => t.id === id);
       parts.push(old ? { ...old, vakken: [] } : { id, name: "Hersteld tuindeel", cols: 20, rows: 12, vakken: [] });
     }
@@ -1830,7 +1834,7 @@
       }
     }
     try {
-      await saveParts(parts, { why: "voor herstel", important: true });
+      await saveParts(parts, { allowDrop: true, why: "voor herstel", important: true });
       toast(`Hersteld: ${plan.missing.size} tuindeel/tuindelen, ${made} vak${made === 1 ? "" : "ken"}. Teken de vakken zo nodig opnieuw.`);
     } catch (err) { toast("Herstellen mislukt: " + err.message); }
   };
