@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-43 -->
+<!-- fix-44 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -315,6 +315,10 @@
   #careLog .err{color:var(--danger);}
   /* Via Claude (fix-14) */
   .link-btn{background:none;border:none;padding:0;font:inherit;color:var(--moss);text-decoration:underline;cursor:pointer;} /* fix-43 */
+  .parts-history{margin:10px 0 4px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:0.78rem;line-height:1.45;}
+  .parts-history summary{font-weight:600;color:var(--moss);cursor:pointer;}
+  .parts-history select{width:100%;margin:6px 0;padding:6px;border:1px solid var(--line);border-radius:6px;font:inherit;}
+  .repair-note{margin:8px 0;padding:9px 11px;border:1px solid var(--ochre);background:#FBF5E6;border-radius:10px;font-size:0.8rem;line-height:1.45;}
   #careClaudeBlock{margin-top:18px;background:var(--paper);}
   #careClaudeBlock ol{margin:0 0 12px;padding-left:18px;font-size:0.82rem;line-height:1.5;color:#4a4a40;}
   #careClaudeBlock textarea{width:100%;font-family:'IBM Plex Mono',monospace;font-size:0.7rem;border:1px solid var(--line);border-radius:8px;padding:8px;background:white;resize:vertical;}
@@ -715,6 +719,7 @@
       </div>
       <div id="editBar" aria-live="polite"></div>
       <div id="colorLegend" aria-label="Kleuren in dit tuindeel"></div>
+      <div class="repair-note" id="repairNote" style="display:none;"><span id="repairText"></span> <button class="btn-primary" id="repairBtn" type="button">Herstellen</button></div>
       <p class="map-note" id="noVakNote" style="display:none;"></p>
 
       <div class="wheel-card">
@@ -986,6 +991,12 @@
     <div id="partsEditor"></div>
     <input type="file" id="mapFileInput" accept="image/*" style="display:none;">
     <button class="btn-outline" id="addPartBtn" type="button" style="width:100%;">+ Tuindeel toevoegen</button>
+    <details class="parts-history" id="partsHistoryBox"><!-- fix-44 -->
+      <summary>Eerdere versie van je tuindelen terugzetten</summary>
+      <p>Bij elke wijziging van je tuindelen, vakken of kleuren bewaart de app de vorige versie (de laatste 15). Zet er een terug als er iets mis is gegaan; de huidige versie wordt dan ook bewaard.</p>
+      <select id="partsHistorySel" aria-label="Eerdere versie"></select>
+      <button class="btn-outline" id="partsRestoreBtn" type="button">Deze versie terugzetten</button>
+    </details>
     <div class="section-label">Back-up</div>
     <div class="backup-row">
       <button class="btn-outline" id="exportBtn" type="button">Exporteren</button>
@@ -1062,12 +1073,14 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-43</footer>
+<footer class="app-version mono">versie fix-44</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-44: tuindelen veilig: Instellingen opslaan schrijft de tuindelen alleen als je ze wijzigde en houdt kleuren en
+  //         andere gegevens; niet opslaan voordat de tuin geladen is; vorige versies bewaard en terug te zetten; herstellen
   // fix-43: plantenbibliotheek (eerst eigen bibliotheek, dan Gemini), Gemini zonder 'nadenken' en met vast antwoordformaat,
   //         ophalen voor alle planten in kleine groepjes dat doorgaat bij fouten en het opnieuw probeert
   // fix-42: privacyverklaring bijgewerkt (geen wijziging in de app zelf)
@@ -1439,8 +1452,33 @@
   const vakSize = (v) => `${fmtM(v.w * CELL_M)} × ${fmtM(v.h * CELL_M)} m`;
   const overlaps = (a, b) => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
   // All tuindelen are one field of the garden document and are always saved together.
-  async function saveParts(parts) {
-    await setDoc(gardenDocRef, { parts: JSON.parse(JSON.stringify(parts)) }, { merge: true });
+  // fix-44: saving the tuindelen is guarded. Before every change the previous version goes into a history document
+  // (at most every 10 minutes for small edits like colouring; always for bigger ones), so it can be put back.
+  let gardenLoaded = false;
+  let partsHistory = []; // [{ t, waarom, parts }], newest first
+  const HISTORY_ID = "tuindelen-historie";
+  async function pushPartsHistory(prev, why, always) {
+    if (DEMO || !prev) return;
+    const last = partsHistory[0];
+    if (last && JSON.stringify(last.parts) === JSON.stringify(prev)) return;
+    if (!always && last && Date.now() - Date.parse(last.t) < 10 * 60 * 1000) return;
+    let list = [{ t: new Date().toISOString(), waarom: why, parts: prev }, ...partsHistory].slice(0, 15);
+    while (list.length > 1 && JSON.stringify(list).length > 700000) list.pop(); // stay well under the 1 MB limit of a document
+    partsHistory = list;
+    try { await setDoc(doc(plantsCol, HISTORY_ID), { type: "historie", versies: list }); }
+    catch (err) { console.warn("Vorige versie van de tuindelen niet bewaard", err); }
+  }
+  async function saveParts(parts, opts = {}) {
+    if (!gardenLoaded) throw new Error("de tuin is nog niet helemaal geladen; probeer het zo opnieuw");
+    const prev = Array.isArray(gardenData.parts) && gardenData.parts.length ? JSON.parse(JSON.stringify(gardenData.parts)) : null;
+    const next = JSON.parse(JSON.stringify(parts));
+    if (!next.length) throw new Error("er moet minstens één tuindeel blijven");
+    if (prev && !opts.allowDrop) {
+      const gone = prev.filter(t => !next.some(x => x.id === t.id));
+      if (gone.length) throw new Error(`dit zou ${gone.map(t => t.name).join(", ")} weghalen; dat gebeurt alleen via Instellingen`);
+    }
+    await pushPartsHistory(prev, opts.why || "wijziging", !!opts.important);
+    await setDoc(gardenDocRef, { parts: next }, { merge: true });
   }
   // fix-37: a background photo is kept in its own document ("achtergrond-<tuindeel>") in the plants collection,
   // so the garden document (tuindelen, vakken, kleuren) stays small. Older photos in the garden document are moved.
@@ -1449,6 +1487,7 @@
   let plantsLoaded = false, movingBackgrounds = false;
   const BG_PREFIX = "achtergrond-";
   const isBackgroundDoc = (d) => d && d.type === "achtergrond";
+  const isSystemDoc = (d) => d && (d.type === "achtergrond" || d.type === "historie"); // fix-44: not plants
   function legacyBackgroundFields() {
     const out = [];
     for (const k of Object.keys(gardenData)) {
@@ -1502,6 +1541,7 @@
     $("dimInfo").textContent = `${t.name}: ${fmtM(t.cols * CELL_M)} × ${fmtM(t.rows * CELL_M)} m, ${n} plantvak${n === 1 ? "" : "ken"}. Elk hokje is 50 × 50 cm.`;
   }
   function renderTuin() {
+    try { renderRepairNote(); } catch {} // fix-44
     renderPartTabs();
     applyDims();
     renderGrid();
@@ -1581,9 +1621,12 @@
   function openSettings() {
     $("plantnetKeyInput").value = localStorage.getItem("plantnetApiKey") || "";
     $("geminiKeyInput").value = localStorage.getItem("geminiApiKey") || "";
-    draftParts = cloneParts().map(t => ({ ...t, _w: fmtNum(t.cols * CELL_M), _d: fmtNum(t.rows * CELL_M) }));
+    // fix-44: only when the garden is loaded; otherwise the tuindelen are not shown and not saved
+    draftParts = gardenLoaded && plantsLoaded ? cloneParts().map(t => ({ ...t, _w: fmtNum(t.cols * CELL_M), _d: fmtNum(t.rows * CELL_M) })) : null;
     draftMoves = [];
+    partsDirty = false;
     renderPartsEditor();
+    renderPartsHistory();
     $("settingsModalBackdrop").classList.add("active");
   }
   $("settingsBtn").onclick = openSettings;
@@ -1604,9 +1647,15 @@
     return moved ? id : null;
   }
   const draftPlantCount = (partId) => plants.filter(p => (movedTo(p) || plantPart(p).id) === partId).length;
+  let partsDirty = false; // fix-44: the tuindelen are only written when they were changed here
   function renderPartsEditor() {
     const box = $("partsEditor");
     box.innerHTML = "";
+    if (!draftParts) {
+      box.innerHTML = '<p class="map-note">Je tuindelen worden nog geladen. Sluit Instellingen en open ze over een paar tellen opnieuw om ze te wijzigen.</p>';
+      $("addPartBtn").disabled = true;
+      return;
+    }
     draftParts.forEach((t, i) => {
       const count = draftPlantCount(t.id);
       const row = document.createElement("div");
@@ -1629,18 +1678,18 @@
           <button type="button" class="btn-outline" data-act="down" ${i === draftParts.length - 1 ? "disabled" : ""} aria-label="Naar achteren">↓</button>
           <button type="button" class="btn-danger" data-act="del">Verwijderen</button>
         </div>`;
-      row.querySelector(".part-name").oninput = (e) => { t.name = e.target.value; };
+      row.querySelector(".part-name").oninput = (e) => { t.name = e.target.value; partsDirty = true; };
       const bgBtn = (act, fn) => { const b = row.querySelector(`[data-act="${act}"]`); if (b) b.onclick = fn; };
       bgBtn("bgnew", () => chooseBackground(t.id));
       bgBtn("bgedit", () => editBackground(t.id).catch(() => toast("De achtergrond kon niet worden geladen")));
       bgBtn("bgdel", () => removeBackground(t).then(() => setTimeout(renderPartsEditor, 100)));
-      row.querySelector(".part-w").oninput = (e) => { t._w = e.target.value; };
-      row.querySelector(".part-d").oninput = (e) => { t._d = e.target.value; };
-      row.querySelector('[data-act="up"]').onclick = () => { draftParts.splice(i - 1, 0, draftParts.splice(i, 1)[0]); renderPartsEditor(); };
-      row.querySelector('[data-act="down"]').onclick = () => { draftParts.splice(i + 1, 0, draftParts.splice(i, 1)[0]); renderPartsEditor(); };
+      row.querySelector(".part-w").oninput = (e) => { t._w = e.target.value; partsDirty = true; };
+      row.querySelector(".part-d").oninput = (e) => { t._d = e.target.value; partsDirty = true; };
+      row.querySelector('[data-act="up"]').onclick = () => { draftParts.splice(i - 1, 0, draftParts.splice(i, 1)[0]); partsDirty = true; renderPartsEditor(); };
+      row.querySelector('[data-act="down"]').onclick = () => { draftParts.splice(i + 1, 0, draftParts.splice(i, 1)[0]); partsDirty = true; renderPartsEditor(); };
       row.querySelector('[data-act="del"]').onclick = () => {
         if (draftParts.length === 1) { toast("Er moet minstens één tuindeel blijven"); return; }
-        if (!count) { draftParts.splice(i, 1); renderPartsEditor(); return; }
+        if (!count) { draftParts.splice(i, 1); partsDirty = true; renderPartsEditor(); return; }
         if (row.querySelector(".part-del")) return;
         // Plants are never lost: they move to another tuindeel, without a vak.
         const del = document.createElement("div");
@@ -1652,6 +1701,7 @@
         del.querySelector('[data-act="cancel"]').onclick = () => del.remove();
         del.querySelector('[data-act="ok"]').onclick = () => {
           draftMoves.push({ from: t.id, to: del.querySelector("select").value });
+          partsDirty = true;
           draftParts.splice(draftParts.indexOf(t), 1);
           renderPartsEditor();
         };
@@ -1663,6 +1713,7 @@
   }
   $("addPartBtn").onclick = () => {
     draftParts.push({ id: "t" + Date.now().toString(36), name: "Nieuw tuindeel", cols: 20, rows: 12, vakken: [], _w: "10", _d: "6" });
+    partsDirty = true;
     renderPartsEditor();
     const names = $("partsEditor").querySelectorAll(".part-name");
     const last = names[names.length - 1];
@@ -1679,19 +1730,21 @@
       const cols = toCells(w), rows = toCells(d);
       const outside = t.vakken.find(v => v.c + v.w > cols || v.r + v.h > rows);
       if (outside) { toast(`${name} wordt te klein voor vak ${outside.n}. Maak dat vak eerst kleiner of verwijder het.`); return null; }
-      out.push({ id: t.id, name, cols, rows, vakken: t.vakken });
+      const { _w, _d, ...keep } = t; // fix-44: keep everything else (kleuren and whatever is added later)
+      out.push({ ...keep, name, cols, rows });
     }
     return out;
   }
   $("saveSettingsBtn").onclick = async () => {
-    const parts = partsFromDraft();
-    if (!parts) return;
-    if (draftMoves.length || JSON.stringify(parts) !== JSON.stringify(getParts())) {
+    // fix-44: the tuindelen are only written when they were changed here (not when you only change a key)
+    if (draftParts && (partsDirty || draftMoves.length)) {
+      const parts = partsFromDraft();
+      if (!parts) return;
       try {
         // Move the plants of deleted tuindelen first, so no plant ever points at a tuindeel that is gone.
         const moves = plants.map(p => [p, movedTo(p)]).filter(([, to]) => to);
         for (const [p, to] of moves) await updateDoc(doc(plantsCol, p.id), { zone: to, vak: "" });
-        await saveParts(parts);
+        await saveParts(parts, { allowDrop: true, why: "tuindelen gewijzigd in Instellingen", important: true });
         if (moves.length) toast(`${moves.length} plant${moves.length === 1 ? "" : "en"} verplaatst`);
       } catch (err) { toast("Tuindelen opslaan mislukt: " + err.message); return; }
     }
@@ -1700,6 +1753,93 @@
     geminiModel = null;
     $("settingsModalBackdrop").classList.remove("active");
     toast("Instellingen opgeslagen");
+  };
+
+  // ---------- Vorige versies en herstel (fix-44) ----------
+  function renderPartsHistory() {
+    const sel = $("partsHistorySel");
+    sel.innerHTML = "";
+    partsHistory.forEach((v, i) => {
+      const d = new Date(v.t);
+      const names = (v.parts || []).map(t => t.name).join(", ");
+      sel.appendChild(new Option(`${d.toLocaleDateString("nl-NL")} ${d.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} \u2014 ${names} (${v.waarom || "wijziging"})`, String(i)));
+    });
+    $("partsHistoryBox").style.display = partsHistory.length && !DEMO ? "" : "none";
+  }
+  $("partsRestoreBtn").onclick = async () => {
+    const v = partsHistory[Number($("partsHistorySel").value)];
+    if (!v) return;
+    if (!confirm("Je tuindelen terugzetten naar deze versie? De huidige versie wordt bewaard, zodat je ook weer terug kunt.")) return;
+    try {
+      await saveParts(v.parts, { allowDrop: true, why: "voor het terugzetten van een eerdere versie", important: true });
+      $("settingsModalBackdrop").classList.remove("active");
+      toast("Eerdere versie van je tuindelen teruggezet");
+    } catch (err) { toast("Terugzetten mislukt: " + err.message); }
+  };
+  // Plants or backgrounds that belong to a tuindeel that is no longer there, or plants in a vak that is gone.
+  function repairPlan() {
+    if (!gardenLoaded || !plantsLoaded || DEMO || !Array.isArray(gardenData.parts) || !gardenData.parts.length) return null;
+    const ids = new Set(gardenData.parts.map(t => t.id));
+    const missing = new Map();
+    for (const p of plants) if (p.zone && !ids.has(p.zone)) missing.set(p.zone, (missing.get(p.zone) || 0) + 1);
+    for (const id of Object.keys(backgrounds)) if (!ids.has(id) && !missing.has(id)) missing.set(id, 0);
+    let lostVak = 0;
+    for (const p of plants) {
+      const t = gardenData.parts.find(x => x.id === p.zone);
+      const vid = plantVakId(p);
+      if (t && vid && !(t.vakken || []).some(v => v.id === vid)) lostVak++;
+    }
+    return missing.size || lostVak ? { missing, lostVak } : null;
+  }
+  function renderRepairNote() {
+    const plan = repairPlan();
+    $("repairNote").style.display = plan ? "block" : "none";
+    if (!plan) return;
+    const parts = [];
+    if (plan.missing.size) parts.push(`Er zijn planten of achtergronden van tuindelen die niet meer in je tuin staan (${[...plan.missing.keys()].map(id => LEGACY_LABEL[id] || id).join(", ")}).`);
+    if (plan.lostVak) parts.push(`${plan.lostVak === 1 ? "1 plant staat" : plan.lostVak + " planten staan"} in een vak dat niet meer bestaat.`);
+    $("repairText").textContent = parts.join(" ") + " Met Herstellen maakt de app die tuindelen en vakken opnieuw aan, zodat je ze daarna kunt bijwerken. Of zet in Instellingen een eerdere versie terug.";
+  }
+  // Find a free spot of w x h hokjes in a tuindeel (grows the tuindeel downwards when it is full).
+  function freeSpot(t, w, h) {
+    for (;;) {
+      for (let r = 0; r + h <= t.rows; r++) for (let c = 0; c + w <= t.cols; c++) {
+        const rect = { c, r, w, h };
+        if (!t.vakken.some(v => overlaps(v, rect))) return rect;
+      }
+      t.rows += h;
+    }
+  }
+  $("repairBtn").onclick = async () => {
+    const plan = repairPlan();
+    if (!plan) return;
+    let parts = JSON.parse(JSON.stringify(gardenData.parts));
+    // An untouched starting tuindeel ("Mijn tuin", no vakken, kleuren, achtergrond or plants of its own) is replaced.
+    parts = parts.filter(t => !(t.id === "tuin" && !(t.vakken || []).length && !Object.keys(t.colors || {}).length
+      && !backgrounds[t.id] && !plants.some(p => p.zone === t.id)));
+    const legacy = legacyParts();
+    const order = ["voortuin", "achtertuin"];
+    for (const id of [...plan.missing.keys()].sort((a, b) => { const r = (id) => order.includes(id) ? order.indexOf(id) : 99; return r(a) - r(b); })) {
+      const old = legacy.find(t => t.id === id);
+      parts.push(old ? { ...old, vakken: [] } : { id, name: "Hersteld tuindeel", cols: 20, rows: 12, vakken: [] });
+    }
+    let made = 0;
+    for (const t of parts) {
+      t.vakken = t.vakken || [];
+      const need = [...new Set(plants.filter(p => p.zone === t.id || (!parts.some(x => x.id === p.zone) && t === parts[0])).map(plantVakId).filter(Boolean))]
+        .filter(vid => !t.vakken.some(v => v.id === vid));
+      for (const vid of need) {
+        const oldVak = (legacy.find(x => x.id === t.id) || { vakken: [] }).vakken.find(v => v.id === vid);
+        const rect = oldVak && oldVak.c + oldVak.w <= t.cols && oldVak.r + oldVak.h <= t.rows && !t.vakken.some(v => overlaps(v, oldVak))
+          ? { c: oldVak.c, r: oldVak.r, w: oldVak.w, h: oldVak.h } : freeSpot(t, 2, 2);
+        t.vakken.push({ id: vid, n: t.vakken.reduce((m, v) => Math.max(m, v.n), 0) + 1, ...rect });
+        made++;
+      }
+    }
+    try {
+      await saveParts(parts, { allowDrop: true, why: "voor herstel", important: true });
+      toast(`Hersteld: ${plan.missing.size} tuindeel/tuindelen, ${made} vak${made === 1 ? "" : "ken"}. Teken de vakken zo nodig opnieuw.`);
+    } catch (err) { toast("Herstellen mislukt: " + err.message); }
   };
 
   // ---------- Achtergrondfoto (per tuindeel) ----------
@@ -2372,6 +2512,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   function listenGarden() {
     onSnapshot(gardenDocRef, snap => {
       gardenData = snap.data() || {};
+      gardenLoaded = true; // fix-44
       moveOldBackgrounds();
       partsCache = null;
       renderTuin();
@@ -2978,7 +3119,9 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
       backgrounds = {};
       bgOpacityById = {};
       all.filter(isBackgroundDoc).forEach(b => { if (b.src) { backgrounds[b.partId] = b.src; if (b.opacity) bgOpacityById[b.partId] = b.opacity; } });
-      plants = all.filter(d => !isBackgroundDoc(d)); // fix-37
+      const hist = all.find(d => d.type === "historie");
+      partsHistory = hist && Array.isArray(hist.versies) ? hist.versies : []; // fix-44
+      plants = all.filter(d => !isSystemDoc(d)); // fix-37, fix-44
       plantsLoaded = true;
       moveOldBackgrounds();
       partsCache = null; // older gardens: the tuindelen follow from the plants as well
@@ -4319,12 +4462,12 @@ Verzin niets: bij twijfel "gevonden": false.`;
   const today = () => new Date().toISOString().slice(0, 10);
   function lastBackup() { try { return Number(localStorage.getItem("mijntuin.lastBackup." + MODE)) || 0; } catch { return 0; } }
   function updateBackupBanner() {
-    if (!LOCAL) return;
+    if (DEMO) return; // fix-44: also a reminder when the garden is in the cloud
     const last = lastBackup();
     const old = !last || Date.now() - last > 30 * 24 * 3600 * 1000;
     const show = plants.length > 0 && old;
     $("backupBanner").style.display = show ? "flex" : "none";
-    if (show) $("backupBannerText").textContent = "Je tuin staat alleen op dit apparaat. "
+    if (show) $("backupBannerText").textContent = (LOCAL ? "Je tuin staat alleen op dit apparaat. " : "Maak af en toe een back-up van je tuin. ")
       + (last ? `Je laatste back-up is van ${new Date(last).toLocaleDateString("nl-NL")}.` : "Je hebt nog geen back-up gemaakt.");
   }
   async function storageInfo() {
@@ -4335,7 +4478,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-43", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-44", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
@@ -4360,7 +4503,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
       }
       for (const p of d.plants) {
         const { id, ...rest } = p || {};
-        if (!rest || typeof rest !== "object" || isBackgroundDoc(rest)) continue;
+        if (!rest || typeof rest !== "object" || isSystemDoc(rest)) continue;
         if (id && plants.some(x => x.id === id)) { await updateDoc(doc(plantsCol, id), rest); updated++; }
         else { await addDoc(plantsCol, rest); added++; }
       }
