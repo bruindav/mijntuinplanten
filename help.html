@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening; fix-44: vorige versies en herstellen; fix-43: plantenbibliotheek en verzorging aanvullen; fix-45: herkennen met meer foto's, wat er op de foto staat en verfijnen met kenmerken -->
+<!-- fix-29: helppagina voor Mijn Tuin; fix-30: installeren als app; fix-31: tuindelen en plantvakken op een raster; fix-33: raster inkleuren; fix-34: achtergrond weghalen; fix-35: foto's per plant; fix-37: per hokje kleuren; fix-38: achtergrond verbeteren; fix-40: AI-tekening; fix-44: vorige versies en herstellen; fix-43: plantenbibliotheek en verzorging aanvullen; fix-45: herkennen met meer foto's, wat er op de foto staat en verfijnen met kenmerken; fix-46: foto delen naar Mijn Tuin -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
@@ -107,6 +107,16 @@
     <li><b>Verzorging</b> &ndash; snoeien, bemesten, bloei en groeiplek (grondsoort en zon). Maanden kies je met de knopjes.</li>
   </ul>
 
+  <h3 id="delen">Foto delen vanuit een andere app</h3>
+  <p>Op <b>Android</b> staat Mijn Tuin in het deelmenu van je telefoon, zodra je hem als app hebt <a href="#installeren">ge&iuml;nstalleerd</a>. Zo zet je een foto uit je galerij, WhatsApp of de Foto App direct bij een plant:</p>
+  <ul>
+    <li>Kies bij de foto <b>Delen</b> en dan <b>Mijn Tuin</b>. Je kunt maximaal 3 foto's tegelijk delen. In de Foto App is dat de knop <b>Delen</b> in de grote weergave.</li>
+    <li>Kies een bestaande plant, of <b>Nieuwe plant met deze foto</b>. Een nieuwe plant kun je daarna meteen laten <a href="#herkennen">herkennen</a>.</li>
+    <li>Heeft de plant al 3 foto's, dan kies je welke je houdt.</li>
+    <li>Tik op <b>Opslaan</b>. Pas dan wordt de foto bewaard.</li>
+  </ul>
+  <p>Staat de opnamedatum in de bestandsnaam, dan vult de app het seizoen in. Anders kies je het zelf. Op iPhone en iPad kan dit niet; gebruik daar <b>Kies foto</b> in het plantvenster.</p>
+
   <h2 id="herkennen">Herkennen en opzoeken</h2>
   <h3>Herkennen op foto</h3>
   <p>Laat <b>Pl@ntNet</b> of <b>ObsIdentify</b> (Naturalis) raden welke plant het is. De app gebruikt daarvoor de foto's van de plant, plus <b>extra foto's</b> die je bij het herkennen maakt of kiest (samen maximaal vijf). Pl@ntNet bekijkt alle foto's samen, wat de herkenning betrouwbaarder maakt; ObsIdentify gebruikt alleen de eerste. Extra foto's worden niet bij de plant bewaard. Alleen als de plant nog geen foto heeft, wordt de eerste extra foto de plantfoto zodra je een suggestie kiest.</p>
@@ -160,6 +170,7 @@
 
   <h2 id="problemen">Problemen</h2>
   <ul>
+    <li><b>Mijn Tuin staat niet in het deelmenu</b> &ndash; dit werkt alleen op Android, met de app ge&iuml;nstalleerd via Chrome. Had je de app al, dan kan het een paar dagen duren voordat Chrome hem bijwerkt. Sneller: verwijder de app en installeer hem opnieuw. Gebruik je Mijn Tuin zonder account, maak dan eerst een <a href="#backup">back-up</a>.</li>
     <li><b>Gemini geeft een fout (bijvoorbeeld 503 of &ldquo;high demand&rdquo;)</b> &ndash; Google heeft het druk. De app probeert het zelf nog een paar keer en met een ander model; lukt het dan nog niet, probeer het later opnieuw of gebruik <b>Via Claude</b>. Bij de meeste planten heb je Gemini niet nodig: die staan in de plantenbibliotheek.</li>
     <li><b>&ldquo;De limiet van Gemini is bereikt&rdquo;</b> &ndash; de gratis sleutel mag maar een beperkt aantal vragen per minuut en per dag stellen. De app wacht dan even; is de daglimiet op, probeer het morgen opnieuw.</li>
     <li><b>ObsIdentify werkt niet meer vandaag</b> &ndash; de gratis dagelijkse limiet is bereikt. Probeer Pl@ntNet of morgen opnieuw.</li>

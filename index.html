@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-45 -->
+<!-- fix-46 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -606,6 +606,18 @@
   .sug-head{display:flex;justify-content:space-between;align-items:center;gap:8px;}
   .sug-head .nm{flex:1;min-width:0;}
   .sug-head button{padding:4px 10px;font-size:0.74rem;}
+  /* fix-46: gedeelde foto bij een plant zetten */
+  .share-photos{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;}
+  .share-photos img{width:88px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--paper-dim);}
+  #shareList{max-height:45vh;overflow-y:auto;margin-top:8px;}
+  .share-empty{color:#6f6f60;font-size:0.85rem;padding:8px 0;}
+  .share-keep{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;}
+  #shareKeepBtn:disabled,#shareNewBtn:disabled{opacity:0.45;cursor:default;}
+  .share-keep button{position:relative;padding:0;border:3px solid transparent;border-radius:11px;background:none;width:100px;cursor:pointer;color:var(--ink);font:inherit;font-size:0.74rem;}
+  .share-keep img{display:block;width:94px;height:94px;object-fit:cover;border-radius:8px;opacity:0.45;}
+  .share-keep button[aria-pressed="true"]{border-color:var(--moss);}
+  .share-keep button[aria-pressed="true"] img{opacity:1;}
+  .share-keep span{display:block;padding:3px 0;}
   /* Foto's per plant (fix-35) */
   .photo-slots{display:flex;gap:10px;flex-wrap:wrap;}
   .photo-slot{width:100px;display:flex;flex-direction:column;gap:4px;}
@@ -963,6 +975,29 @@
   </div>
 </div>
 
+<!-- Gedeelde foto bij een plant zetten (fix-46) -->
+<div class="modal-backdrop" id="shareModalBackdrop">
+  <div class="modal" role="dialog" aria-labelledby="shareTitle">
+    <div class="close-row"><button id="closeShareModal" aria-label="Sluiten">&times;</button></div>
+    <h2 class="display" id="shareTitle">Bij welke plant hoort deze foto?</h2>
+    <p class="modal-sub" id="shareSub"></p>
+    <div id="sharePick">
+      <div class="share-photos" id="sharePhotos"></div>
+      <button class="btn-primary" id="shareNewBtn" style="width:100%;margin-bottom:12px;">+ Nieuwe plant met deze foto</button>
+      <div class="field" style="margin-bottom:0;"><label for="shareSearch">Of kies een bestaande plant</label>
+        <input type="search" id="shareSearch" placeholder="Zoek op naam, soort of vak" autocomplete="off"></div>
+      <div id="shareList"></div>
+    </div>
+    <div id="shareKeep" style="display:none;">
+      <div class="share-keep" id="shareKeepList"></div>
+      <div class="modal-actions">
+        <button class="btn-outline" id="shareBackBtn">Terug</button>
+        <button class="btn-primary" id="shareKeepBtn">Verder</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Vergelijken met voorbeeldfoto's (fix-5) -->
 <div class="modal-backdrop" id="lightbox">
   <div class="modal">
@@ -1117,12 +1152,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-45</footer>
+<footer class="app-version mono">versie fix-46</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-46: foto's ontvangen via het deelmenu van de telefoon en bij een plant zetten
   // fix-45: herkennen: per foto aangeven wat erop staat, meerdere extra foto's, en verfijnen met kenmerken via AI
   // fix-44: tuindelen veilig: Instellingen opslaan schrijft de tuindelen alleen als je ze wijzigde en houdt kleuren en
   //         andere gegevens; niet opslaan voordat de tuin geladen is; vorige versies bewaard en terug te zetten; herstellen
@@ -1184,6 +1220,10 @@
   // in the demo (?demo in the address) they work on a fictitious garden held in memory,
   // so nothing a visitor does reaches the real database. A local database can later plug in here too.
   const params = new URLSearchParams(location.search);
+  // fix-46: opened from the share menu; take it out of the address, so a refresh does not repeat it.
+  const SHARE_STATE = params.get("gedeeld") || "";
+  if (params.has("gedeeld")) { try { history.replaceState(history.state, "", location.pathname); } catch {} }
+  let shared = []; // the shared photos: [{ src, season }]
   const DEMO = params.has("demo");
   if (params.has("lokaal")) { try { localStorage.setItem("mijntuin.mode", "local"); } catch {} }
   let savedMode = "";
@@ -1614,7 +1654,9 @@
       showTab(currentTab);
       listenPlants();
       listenGarden();
+      checkShared(); // fix-46
     } else {
+      noteSharedWaiting(); // fix-46
       signedOut.style.display = "block";
       main.classList.remove("active");
       $("settingsBtn").style.display = "none";
@@ -2558,6 +2600,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     onSnapshot(gardenDocRef, snap => {
       gardenData = snap.data() || {};
       gardenLoaded = true; // fix-44
+      if (shared.length) setTimeout(renderShareList, 0); // fix-46
       moveOldBackgrounds();
       partsCache = null;
       renderTuin();
@@ -3174,6 +3217,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
       renderList();
       renderTuin();
       renderCalendar();
+      if (shared.length) renderShareList(); // fix-46
     });
   }
 
@@ -3423,6 +3467,117 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   }
   $("plantPhotoInput").onchange = (e) => { addPlantPhoto(e.target.files[0]); e.target.value = ""; };
   $("plantPhotoCamera").onchange = (e) => { addPlantPhoto(e.target.files[0]); e.target.value = ""; };
+
+  // ---------- Foto ontvangen via het deelmenu (fix-46) ----------
+  // The service worker put the shared photos in a small cache. They are read once, shrunk like every other photo
+  // (which also drops EXIF/GPS) and then removed there. Nothing is saved until the user presses Opslaan.
+  const SHARE_CACHE = "mijntuin-gedeeld", SHARE_MAX_AGE = 60 * 60 * 1000;
+  async function readShared() {
+    if (DEMO || !("caches" in window) || !(await caches.has(SHARE_CACHE))) return [];
+    const cache = await caches.open(SHARE_CACHE), out = [];
+    for (const key of await cache.keys()) {
+      const res = await cache.match(key);
+      if (Date.now() - Number(res.headers.get("X-Tijd")) < SHARE_MAX_AGE) out.push(res);
+    }
+    return out;
+  }
+  // When the photo was taken, from a file name such as IMG_20260512_101500.jpg; without one the season stays open,
+  // because a shared photo may well be years old.
+  function seasonFromName(name) {
+    const m = /(?:^|\D)((?:19|20)\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)/.exec(name);
+    return m ? seasonOf(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : "";
+  }
+  async function noteSharedWaiting() {
+    try { if ((await readShared()).length) toast("Je gedeelde foto staat klaar. Log in of kies Start op dit apparaat."); } catch {}
+  }
+  async function checkShared() {
+    if (DEMO) return;
+    let failed = SHARE_STATE === "fout";
+    try {
+      const found = await readShared(), list = [];
+      for (const res of found) {
+        try {
+          let name = "";
+          try { name = decodeURIComponent(res.headers.get("X-Naam") || ""); } catch {}
+          list.push({ src: await fileToDataURL(await res.blob(), 800), season: seasonFromName(name) });
+        } catch { failed = true; }
+      }
+      await caches.delete(SHARE_CACHE);
+      if (list.length) { shared = list.slice(0, MAX_PHOTOS); openShare(); }
+    } catch { failed = failed || SHARE_STATE === "ok"; }
+    if (failed) toast(shared.length ? "Niet elke gedeelde foto kon worden gelezen" : "De gedeelde foto kon niet worden gelezen");
+  }
+  function openShare() {
+    $("sharePhotos").innerHTML = "";
+    shared.forEach((ph, i) => { const img = new Image(); img.alt = `Gedeelde foto ${i + 1}`; img.src = ph.src; $("sharePhotos").appendChild(img); });
+    $("shareSearch").value = "";
+    showSharePick();
+    $("shareModalBackdrop").classList.add("active");
+  }
+  function closeShare() { $("shareModalBackdrop").classList.remove("active"); shared = []; }
+  function showSharePick() {
+    const more = shared.length > 1;
+    $("shareTitle").textContent = more ? "Bij welke plant horen deze foto's?" : "Bij welke plant hoort deze foto?";
+    $("shareNewBtn").textContent = more ? "+ Nieuwe plant met deze foto's" : "+ Nieuwe plant met deze foto";
+    $("shareSub").textContent = "Er wordt pas iets bewaard als je daarna op Opslaan tikt.";
+    $("sharePick").style.display = ""; $("shareKeep").style.display = "none";
+    renderShareList();
+  }
+  function renderShareList() {
+    const ready = plantsLoaded && gardenLoaded, box = $("shareList");
+    $("shareNewBtn").disabled = !ready;
+    box.innerHTML = "";
+    const q = $("shareSearch").value.trim().toLowerCase();
+    const hay = (p) => { const v = plantVakObj(p); return [p.name, p.variety, p.latin, p.category, v ? "vak " + v.n : "", plantPart(p).name].join(" ").toLowerCase(); };
+    const list = ready ? plants.filter(p => hay(p).includes(q)).sort(compareBy("naam")) : [];
+    list.forEach(p => {
+      const row = plantRow(p, () => pickSharePlant(p));
+      row.tabIndex = 0; row.setAttribute("role", "button");
+      row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickSharePlant(p); } };
+      box.appendChild(row);
+    });
+    if (!list.length) {
+      const d = document.createElement("div"); d.className = "share-empty";
+      d.textContent = !ready ? "Je planten worden geladen\u2026" : plants.length ? "Geen planten gevonden." : "Je hebt nog geen planten.";
+      box.appendChild(d);
+    }
+  }
+  function finishShare(plant, photos) {
+    closeShare();
+    openPlantModal(plant);
+    plantPhotos = photos.map(ph => ({ ...ph }));
+    renderPhotoSlots();
+    toast(plant ? "Foto toegevoegd. Tik op Opslaan om te bewaren." : "Vul een naam in of laat de plant herkennen");
+  }
+  function pickSharePlant(plant) {
+    const all = [...photosOf(plant), ...shared];
+    if (all.length <= MAX_PHOTOS) { finishShare(plant, all); return; }
+    // The plant is full: choose which photos stay. The new ones are chosen already, older ones as far as they fit.
+    const fits = MAX_PHOTOS - shared.length, old = all.length - shared.length;
+    const keep = all.map((_, i) => i >= old || i < fits);
+    $("sharePick").style.display = "none"; $("shareKeep").style.display = "";
+    $("shareTitle").textContent = `Welke ${MAX_PHOTOS} foto's wil je houden?`;
+    const box = $("shareKeepList"); box.innerHTML = "";
+    const update = () => {
+      const n = keep.filter(Boolean).length;
+      $("shareSub").textContent = `${plant.name || "Deze plant"} krijgt er te veel: er passen er ${MAX_PHOTOS}. Gekozen: ${n}. Tik een foto aan of uit.`;
+      $("shareKeepBtn").disabled = !n || n > MAX_PHOTOS;
+    };
+    all.forEach((ph, i) => {
+      const b = document.createElement("button"), img = new Image(), cap = document.createElement("span");
+      b.type = "button"; img.src = ph.src; img.alt = "";
+      cap.textContent = (i >= old ? "Nieuw" : i === 0 ? "Hoofdfoto" : "Foto " + (i + 1)) + (ph.season ? " \u00b7 " + ph.season : "");
+      b.append(img, cap); b.setAttribute("aria-pressed", String(keep[i]));
+      b.onclick = () => { keep[i] = !keep[i]; b.setAttribute("aria-pressed", String(keep[i])); update(); };
+      box.appendChild(b);
+    });
+    $("shareKeepBtn").onclick = () => finishShare(plant, all.filter((_, i) => keep[i]));
+    update();
+  }
+  $("shareSearch").oninput = renderShareList;
+  $("shareNewBtn").onclick = () => finishShare(null, shared);
+  $("shareBackBtn").onclick = showSharePick;
+  $("closeShareModal").onclick = closeShare;
 
   $("savePlantBtn").onclick = async () => {
     const name = $("plantName").value.trim();
@@ -4641,7 +4796,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-45", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-46", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
@@ -4722,6 +4877,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     if (open("infoView")) { closeInfoView(); return true; }
     if (open("bgModalBackdrop")) { closeBgModal(); return true; }
     if (open("lightbox")) { closeLightbox(); return true; }
+    if (open("shareModalBackdrop")) { if ($("shareKeep").style.display !== "none") showSharePick(); else closeShare(); return true; } // fix-46
     if (open("careModalBackdrop")) { closeCareModal(); return true; }
     if (open("vakModalBackdrop")) { closeVakModal(); return true; }
     if (open("settingsModalBackdrop")) { $("settingsModalBackdrop").classList.remove("active"); return true; }
