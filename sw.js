@@ -1,7 +1,7 @@
-// fix-47
+// fix-48
 // Service worker voor Mijn Tuin: maakt de app installeerbaar.
 // Netwerk eerst, zodat een nieuwe versie direct zichtbaar is; de cache is alleen de terugval zonder verbinding.
-const CACHE = "mijntuin-fix-47";
+const CACHE = "mijntuin-fix-48";
 // fix-46: foto's uit het deelmenu van de telefoon wachten hier heel even tot de app ze ophaalt.
 const SHARE_CACHE = "mijntuin-gedeeld";
 const SHARE_MAX = 3, SHARE_MAX_BYTES = 30 * 1024 * 1024;
@@ -32,26 +32,58 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// fix-48: some apps share a photo without saying that it is one, so the first bytes decide.
+async function imageType(file) {
+  const b = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const txt = String.fromCharCode(...b);
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (txt.startsWith("\x89PNG")) return "image/png";
+  if (txt.startsWith("GIF8")) return "image/gif";
+  if (txt.startsWith("RIFF") && txt.slice(8, 12) === "WEBP") return "image/webp";
+  if (txt.slice(4, 8) === "ftyp") {
+    const brand = txt.slice(8, 12);
+    if (brand === "avif") return "image/avif";
+    if (/^(hei|hev|mif1|msf1)/.test(brand)) return "image/heic";
+  }
+  return "";
+}
+
 // The share menu posts the photos to ./?gedeeld. They never leave the device: they are put aside in the cache,
-// and the app opens, reads them and removes them.
+// and the app opens, reads them and removes them. Android can deliver one share twice, the second time without the
+// photo; so an empty or failed delivery never touches photos that are already waiting (fix-48).
 async function receiveShare(req) {
   const home = new URL("./", self.location.href).href;
+  const back = (q) => Response.redirect(home + "?gedeeld=" + q, 303);
+  let reason = "leeg";
   try {
-    const form = await req.formData();
-    const files = form.getAll("foto")
-      .filter((f) => f && typeof f !== "string" && /^image\//.test(f.type) && f.size > 0 && f.size <= SHARE_MAX_BYTES)
-      .slice(0, SHARE_MAX);
-    await caches.delete(SHARE_CACHE);
-    const cache = await caches.open(SHARE_CACHE);
-    for (let i = 0; i < files.length; i++) {
-      await cache.put(home + "gedeeld-" + i, new Response(files[i], {
-        headers: { "Content-Type": files[i].type, "X-Naam": encodeURIComponent((files[i].name || "").slice(0, 200)), "X-Tijd": String(Date.now()) },
-      }));
+    let form;
+    try { form = await req.formData(); } catch { reason = "ophalen"; throw new Error(reason); }
+    const good = [];
+    for (const [, f] of form) {
+      if (!f || typeof f === "string") continue;
+      if (!f.size) { reason = "leeg"; continue; }
+      if (f.size > SHARE_MAX_BYTES) { reason = "groot"; continue; }
+      let type = "";
+      try { type = await imageType(f); } catch { reason = "ophalen"; continue; }
+      if (!type) { reason = "soort"; continue; }
+      good.push({ type, name: f.name || "", data: await f.arrayBuffer() });
+      if (good.length === SHARE_MAX) break;
     }
-    return Response.redirect(home + (files.length ? "?gedeeld=ok" : "?gedeeld=fout"), 303);
-  } catch {
-    return Response.redirect(home + "?gedeeld=fout", 303);
-  }
+    if (good.length) {
+      reason = "opslag";
+      await caches.delete(SHARE_CACHE);
+      const cache = await caches.open(SHARE_CACHE);
+      for (let i = 0; i < good.length; i++) {
+        let name = "";
+        try { name = encodeURIComponent(good[i].name.slice(0, 200)); } catch {}
+        await cache.put(home + "gedeeld-" + i, new Response(good[i].data, {
+          headers: { "Content-Type": good[i].type, "X-Naam": name, "X-Tijd": String(Date.now()) },
+        }));
+      }
+      return back("ok");
+    }
+  } catch {}
+  return back("fout&reden=" + reason);
 }
 
 self.addEventListener("fetch", (event) => {

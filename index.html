@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-47 -->
+<!-- fix-48 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -988,6 +988,11 @@
         <input type="search" id="shareSearch" placeholder="Zoek op naam, soort of vak" autocomplete="off"></div>
       <div id="shareList"></div>
     </div>
+    <div id="shareError" style="display:none;"><!-- fix-48 -->
+      <input type="file" id="shareInput" accept="image/*" multiple hidden>
+      <button class="btn-primary" id="shareChooseBtn" style="width:100%;">Foto zelf kiezen</button>
+      <p class="modal-sub mono" id="shareCode" style="margin:12px 0 0;"></p>
+    </div>
     <div id="shareKeep" style="display:none;">
       <div class="share-keep" id="shareKeepList"></div>
       <div class="modal-actions">
@@ -1152,12 +1157,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-47</footer>
+<footer class="app-version mono">versie fix-48</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-48: delen herkent foto's aan de inhoud, verdraagt dubbele aflevering door Android en legt uit wat er misging
   // fix-47: back-up importeren controleert elk veld; alleen echte afbeeldingen en bekende waarden komen in de tuin
   // fix-46: foto's ontvangen via het deelmenu van de telefoon en bij een plant zetten
   // fix-45: herkennen: per foto aangeven wat erop staat, meerdere extra foto's, en verfijnen met kenmerken via AI
@@ -1222,7 +1228,7 @@
   // so nothing a visitor does reaches the real database. A local database can later plug in here too.
   const params = new URLSearchParams(location.search);
   // fix-46: opened from the share menu; take it out of the address, so a refresh does not repeat it.
-  const SHARE_STATE = params.get("gedeeld") || "";
+  const SHARE_STATE = params.get("gedeeld") || "", SHARE_REASON = params.get("reden") || "";
   if (params.has("gedeeld")) { try { history.replaceState(history.state, "", location.pathname); } catch {} }
   let shared = []; // the shared photos: [{ src, season }]
   const DEMO = params.has("demo");
@@ -3500,22 +3506,52 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   async function noteSharedWaiting() {
     try { if ((await readShared()).length) toast("Je gedeelde foto staat klaar. Log in of kies Start op dit apparaat."); } catch {}
   }
+  // fix-48: why a shared photo could not be used; only these texts are shown, never the address itself.
+  const SHARE_ERRORS = {
+    leeg: "Je telefoon heeft Mijn Tuin geopend, maar geen foto meegegeven.",
+    ophalen: "Chrome kon de foto niet bij de andere app ophalen. Dat gebeurt vooral als de foto alleen in de cloud staat. Open hem eerst groot en deel hem dan opnieuw.",
+    groot: "De foto is groter dan 30 MB.",
+    soort: "Dit bestand is geen foto die Mijn Tuin kent.",
+    opslag: "De foto kon niet tijdelijk worden bewaard. Misschien is de opslag van je telefoon vol.",
+    heic: "Dit is een HEIC-foto en die kan Chrome niet openen. Zet je camera op JPEG, of deel een schermafbeelding van de foto.",
+    openen: "De foto is beschadigd of van een soort die Chrome niet kan openen.",
+  };
+  const clearShared = () => { if ("caches" in window) caches.delete(SHARE_CACHE).catch(() => {}); };
+  async function takeShared(items) { // [{ blob, name }]
+    const list = []; let reason = "";
+    for (const { blob, name } of items) {
+      try { list.push({ src: await fileToDataURL(blob, 800), season: seasonFromName(name) }); }
+      catch { reason = /hei[cf]/i.test(blob.type) ? "heic" : "openen"; }
+    }
+    if (list.length) {
+      shared = list.slice(0, MAX_PHOTOS);
+      openShare();
+      if (reason) toast("Niet elke foto kon worden gelezen");
+    } else showShareError(reason || "leeg");
+  }
   async function checkShared() {
     if (DEMO) return;
-    let failed = SHARE_STATE === "fout";
     try {
-      const found = await readShared(), list = [];
-      for (const res of found) {
-        try {
-          let name = "";
-          try { name = decodeURIComponent(res.headers.get("X-Naam") || ""); } catch {}
-          list.push({ src: await fileToDataURL(await res.blob(), 800), season: seasonFromName(name) });
-        } catch { failed = true; }
+      const items = [];
+      for (const res of await readShared()) {
+        let name = "";
+        try { name = decodeURIComponent(res.headers.get("X-Naam") || ""); } catch {}
+        items.push({ blob: await res.blob(), name });
       }
-      await caches.delete(SHARE_CACHE);
-      if (list.length) { shared = list.slice(0, MAX_PHOTOS); openShare(); }
-    } catch { failed = failed || SHARE_STATE === "ok"; }
-    if (failed) toast(shared.length ? "Niet elke gedeelde foto kon worden gelezen" : "De gedeelde foto kon niet worden gelezen");
+      // The waiting copy stays until a plant is chosen or the window is closed: Android may open the app a second time.
+      if (items.length) { await takeShared(items); return; }
+      clearShared();
+      if (SHARE_STATE) showShareError(SHARE_STATE === "fout" ? SHARE_REASON : "leeg");
+    } catch { if (SHARE_STATE) showShareError("opslag"); }
+  }
+  function showShareError(reason) {
+    const known = Object.prototype.hasOwnProperty.call(SHARE_ERRORS, reason) ? reason : "openen";
+    shared = [];
+    $("shareTitle").textContent = "De gedeelde foto is niet aangekomen";
+    $("shareSub").textContent = SHARE_ERRORS[known];
+    $("shareCode").textContent = `Reden: ${known}`;
+    $("sharePick").style.display = "none"; $("shareKeep").style.display = "none"; $("shareError").style.display = "";
+    $("shareModalBackdrop").classList.add("active");
   }
   function openShare() {
     $("sharePhotos").innerHTML = "";
@@ -3524,13 +3560,13 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     showSharePick();
     $("shareModalBackdrop").classList.add("active");
   }
-  function closeShare() { $("shareModalBackdrop").classList.remove("active"); shared = []; }
+  function closeShare() { $("shareModalBackdrop").classList.remove("active"); shared = []; clearShared(); }
   function showSharePick() {
     const more = shared.length > 1;
     $("shareTitle").textContent = more ? "Bij welke plant horen deze foto's?" : "Bij welke plant hoort deze foto?";
     $("shareNewBtn").textContent = more ? "+ Nieuwe plant met deze foto's" : "+ Nieuwe plant met deze foto";
     $("shareSub").textContent = "Er wordt pas iets bewaard als je daarna op Opslaan tikt.";
-    $("sharePick").style.display = ""; $("shareKeep").style.display = "none";
+    $("sharePick").style.display = ""; $("shareKeep").style.display = "none"; $("shareError").style.display = "none";
     renderShareList();
   }
   function renderShareList() {
@@ -3588,6 +3624,12 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
   $("shareNewBtn").onclick = () => finishShare(null, shared);
   $("shareBackBtn").onclick = showSharePick;
   $("closeShareModal").onclick = closeShare;
+  $("shareChooseBtn").onclick = () => $("shareInput").click(); // fix-48
+  $("shareInput").onchange = (e) => {
+    const files = [...e.target.files].slice(0, MAX_PHOTOS);
+    e.target.value = "";
+    if (files.length) takeShared(files.map(f => ({ blob: f, name: f.name })));
+  };
 
   $("savePlantBtn").onclick = async () => {
     const name = $("plantName").value.trim();
@@ -4806,7 +4848,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-47", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-48", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
