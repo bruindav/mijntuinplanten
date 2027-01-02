@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- fix-46 -->
+<!-- fix-47 -->
 <title>Mijn Tuin — Plantenregister</title>
 <meta name="theme-color" content="#2C4A3B">
 <link rel="manifest" href="manifest.webmanifest">
@@ -1152,12 +1152,13 @@
   <iframe id="infoViewFrame" title="Help"></iframe>
 </div>
 
-<footer class="app-version mono">versie fix-46</footer>
+<footer class="app-version mono">versie fix-47</footer>
 
 <div class="toast" id="toast"></div>
 
 <!-- Firebase SDK -->
 <script type="module">
+  // fix-47: back-up importeren controleert elk veld; alleen echte afbeeldingen en bekende waarden komen in de tuin
   // fix-46: foto's ontvangen via het deelmenu van de telefoon en bij een plant zetten
   // fix-45: herkennen: per foto aangeven wat erop staat, meerdere extra foto's, en verfijnen met kenmerken via AI
   // fix-44: tuindelen veilig: Instellingen opslaan schrijft de tuindelen alleen als je ze wijzigde en houdt kleuren en
@@ -1430,6 +1431,14 @@
   let redrawing = false;
   const zoomByPart = {};
   // Raster inkleuren (fix-33): per tuindeel colors: { "kolom:rij": kleur }.
+  // fix-47: an image is a photo kept in the app itself, or an example photo of iNaturalist (demo garden). Nothing else
+  // is shown or imported: no script, no SVG, no pictures on unknown websites (those could follow the user).
+  function isSafeImage(src) {
+    if (typeof src !== "string") return false;
+    const m = /^data:image\/(?:jpeg|png|webp|gif);base64,/.exec(src);
+    if (m) return src.length > m[0].length && !/[^A-Za-z0-9+/=]/.test(src.slice(m[0].length));
+    return /^https:\/\/(?:inaturalist-open-data\.s3\.amazonaws\.com|static\.inaturalist\.org)\/[\w\-./?=&%]+$/.test(src);
+  }
   const PAINTS = [
     { key: "gras", label: "Gras", color: "#A9CC88" },
     { key: "terras", label: "Terras", color: "#C2BDB3" },
@@ -1498,7 +1507,8 @@
   function getParts() {
     if (partsCache) return partsCache;
     if (Array.isArray(gardenData.parts) && gardenData.parts.length) {
-      partsCache = gardenData.parts.map(t => ({ ...t, vakken: Array.isArray(t.vakken) ? t.vakken : [] }));
+      partsCache = gardenData.parts.map(t => ({ ...t,
+        vakken: (Array.isArray(t.vakken) ? t.vakken : []).map(v => ({ ...v, n: Math.trunc(Number(v.n)) || 0 })) }));
     } else {
       const legacy = ["dimVoortuinW", "dimVoortuinD", "dimAchtertuinW", "dimAchtertuinD"].some(k => gardenData[k])
         || plants.some(p => p.zone === "voortuin" || p.zone === "achtertuin");
@@ -3270,7 +3280,7 @@ foto, realistisch, kleuren, schaduwen, textuur, 3D, wolk, lucht, gedetailleerde 
     row.className = "plant-row";
     const st = monthStatus(p);
     row.innerHTML = `
-      <img class="plant-thumb" src="${p.photo || placeholderThumb()}" alt="">
+      <img class="plant-thumb" src="${escapeHtml(isSafeImage(p.photo) ? p.photo : placeholderThumb())}" alt="">
       <div class="info">
         <div class="name">${escapeHtml(p.name || "Naamloos")}${p.variety ? ` <span class="variety">\u00b7 ${escapeHtml(p.variety)}</span>` : ""}</div>
         <div class="latin">${escapeHtml(p.latin || "")}</div>
@@ -4487,7 +4497,7 @@ ${JSON.stringify(list.map(p => ({ id: p.id, naam: p.name || "", latijnseNaam: p.
       ? `Bloeit van ${escapeHtml(monthRange(p))}.`
       : (text && text.trim() ? escapeHtml(text) : `<span class="empty">Nog geen ${kind === "prune" ? "snoeiadvies" : "bemestingsadvies"} ingevuld.</span>`);
     const note = kind === "fert" && fertMonthsOf(p).derived ? '<div class="note">Maand afgeleid uit het bemestingsadvies; vul Bemestmaanden in om dit vast te leggen.</div>' : "";
-    adv.innerHTML = `<div class="adv-row"><img class="plant-thumb" src="${p.photo || placeholderThumb()}" alt=""><div class="adv-text"><div class="lbl">${label}</div><div>${body}</div>${note}<button class="btn-outline" type="button">Plant openen</button></div></div>`;
+    adv.innerHTML = `<div class="adv-row"><img class="plant-thumb" src="${escapeHtml(isSafeImage(p.photo) ? p.photo : placeholderThumb())}" alt=""><div class="adv-text"><div class="lbl">${label}</div><div>${body}</div>${note}<button class="btn-outline" type="button">Plant openen</button></div></div>`;
     adv.querySelector("button").onclick = () => openPlantModal(p);
     btn.onclick = () => {
       const open = !adv.classList.contains("open");
@@ -4796,7 +4806,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     } catch { return ""; }
   }
   function exportGarden() {
-    const payload = { app: "mijntuinplanten", versie: "fix-46", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
+    const payload = { app: "mijntuinplanten", versie: "fix-47", gemaakt: new Date().toISOString(), bron: MODE, garden: gardenData, plants: plants.map(p => ({ ...p })),
       achtergronden: Object.entries(backgrounds).map(([partId, src]) => ({ partId, src, opacity: bgOpacityById[partId] || null })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 1)], { type: "application/json" }));
     const a = document.createElement("a");
@@ -4807,26 +4817,110 @@ Verzin niets: bij twijfel "gevonden": false.`;
     updateBackupBanner();
     return `Back-up gemaakt: mijn-tuin-${today()}.json met ${plants.length} ${plants.length === 1 ? "plant" : "planten"}. Bewaar het bestand op een veilige plek.`;
   }
+  // fix-47: a back-up can come from anywhere, so nothing is taken over as it is. Each field gets the type and
+  // the limits the app itself uses; unknown fields and anything that is not a real image are left out.
+  const IMPORT_MAX_BYTES = 100 * 1024 * 1024, IMPORT_MAX_PLANTS = 2000, IMPORT_MAX_IMAGE = MODE === "cloud" ? 1000000 : 8000000; // a Firestore document holds 1 MB
+  const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const cleanText = (v, max) => (typeof v === "string" || typeof v === "number") ? String(v).slice(0, max) : "";
+  const cleanInt = (v, min, max) => { const n = (typeof v === "number" || (typeof v === "string" && v.trim())) ? Number(v) : NaN; return Number.isInteger(n) && n >= min && n <= max ? n : null; };
+  const cleanNum = (v, min, max) => { const n = (typeof v === "number" || (typeof v === "string" && v.trim())) ? Number(v) : NaN; return Number.isFinite(n) && n >= min && n <= max ? n : null; };
+  const cleanId = (v) => typeof v === "string" && /^[\w-]{1,80}$/.test(v) && !/^__/.test(v) ? v : "";
+  function cleanImage(v, tally) {
+    if (!v) return "";
+    if (isSafeImage(v) && v.length <= IMPORT_MAX_IMAGE) return v;
+    tally.images++;
+    return "";
+  }
+  const PLANT_TEXT = { name: 200, latin: 200, variety: 200, category: 60, plantedDate: 30, locationNote: 5000, soil: 200, sun: 200, fertilizing: 5000, pruningAdvice: 5000 };
+  // Only fields that are in the back-up are returned, so importing never empties a field the back-up does not have.
+  function cleanPlant(p, tally) {
+    const out = {}, has = (k) => Object.prototype.hasOwnProperty.call(p, k);
+    for (const k of Object.keys(PLANT_TEXT)) if (has(k)) out[k] = cleanText(p[k], PLANT_TEXT[k]);
+    for (const k of ["zone", "vak"]) if (has(k) && p[k] != null) out[k] = cleanId(p[k]);
+    for (const k of ["x", "y"]) if (has(k)) { const n = cleanNum(p[k], 0, 100); if (n !== null) out[k] = n; }
+    for (const k of ["bloomStart", "bloomEnd"]) if (has(k)) out[k] = cleanInt(p[k], 0, 11);
+    for (const k of ["pruneMonths", "fertilizeMonths"]) if (Array.isArray(p[k])) out[k] = [...new Set(p[k].map(m => cleanInt(m, 0, 11)).filter(m => m !== null))];
+    for (const k of ["lockPruning", "lockFertilizing", "lockBloom", "noBloom", "careNotFound"]) if (has(k)) out[k] = p[k] === true;
+    const before = tally.images;
+    if (Array.isArray(p.photos)) {
+      out.photos = p.photos.filter(isObj).slice(0, MAX_PHOTOS).map(ph => ({
+        src: cleanImage(ph.src, tally),
+        season: SEASONS.some(([k]) => k === ph.season) ? ph.season : "",
+        organ: ORGANS.some(([k]) => k === ph.organ) ? ph.organ : "",
+      })).filter(ph => ph.src);
+      if (out.photos.length) out.photo = out.photos[0].src;
+    }
+    if (!out.photo && has("photo")) out.photo = cleanImage(p.photo, tally);
+    // A refused photo must not remove the good photo the plant already has here.
+    if (tally.images > before && !out.photo) { delete out.photo; delete out.photos; }
+    return out;
+  }
+  function cleanGarden(g, tally) {
+    const out = {}, maxCells = Math.round(MAX_M / CELL_M);
+    for (const k of ["dimVoortuinW", "dimVoortuinD", "dimAchtertuinW", "dimAchtertuinD"]) { const n = cleanNum(g[k], 0.5, MAX_M); if (n !== null) out[k] = n; }
+    for (const k of Object.keys(g)) {
+      if (k !== "mapImageVoortuin" && k !== "mapImageAchtertuin" && !(k.startsWith("mapImage_") && cleanId(k.slice(9)))) continue;
+      const src = cleanImage(g[k], tally);
+      if (src) out[k] = src;
+    }
+    if (Array.isArray(g.parts)) {
+      const ids = new Set(), parts = [];
+      for (const t of g.parts.filter(isObj).slice(0, 100)) {
+        const id = cleanId(t.id), cols = cleanInt(t.cols, 1, maxCells), rows = cleanInt(t.rows, 1, maxCells);
+        if (!id || ids.has(id) || !cols || !rows) { tally.parts++; continue; }
+        ids.add(id);
+        const part = { id, name: cleanText(t.name, 40) || "Tuindeel", cols, rows, vakken: [] }, vakIds = new Set();
+        for (const v of (Array.isArray(t.vakken) ? t.vakken : []).filter(isObj).slice(0, cols * rows)) {
+          const vak = { id: cleanId(v.id), n: cleanInt(v.n, 1, 100000), c: cleanInt(v.c, 0, cols - 1), r: cleanInt(v.r, 0, rows - 1), w: cleanInt(v.w, 1, cols), h: cleanInt(v.h, 1, rows) };
+          if (!vak.id || vakIds.has(vak.id) || Object.values(vak).includes(null) || vak.c + vak.w > cols || vak.r + vak.h > rows) { tally.parts++; continue; }
+          vakIds.add(vak.id); part.vakken.push(vak);
+        }
+        if (isObj(t.colors)) {
+          part.colors = {};
+          for (const [cell, key] of Object.entries(t.colors)) if (/^\d{1,3}:\d{1,3}$/.test(cell) && PAINTS.some(x => x.key === key)) part.colors[cell] = key;
+        }
+        parts.push(part);
+      }
+      if (parts.length) out.parts = parts;
+    }
+    return out;
+  }
   async function importGarden(text) {
     let d;
     try { d = JSON.parse(text); } catch { return "Dit bestand kan ik niet lezen."; }
     if (!d || d.app !== "mijntuinplanten" || !Array.isArray(d.plants)) return "Dit is geen back-up van Mijn Tuin.";
-    const when = d.gemaakt ? new Date(d.gemaakt).toLocaleDateString("nl-NL") : "onbekende datum";
-    if (!confirm(`${d.plants.length} planten importeren uit de back-up van ${when}?\n\nPlanten die hier al staan worden bijgewerkt, nieuwe worden toegevoegd. Er wordt niets verwijderd.`)) return "Importeren geannuleerd.";
+    if (d.plants.length > IMPORT_MAX_PLANTS) return `Dit bestand bevat meer dan ${IMPORT_MAX_PLANTS} planten. Er is niets ge\u00efmporteerd.`;
+    const made = new Date(typeof d.gemaakt === "string" ? d.gemaakt : NaN);
+    const when = isNaN(made) ? "onbekende datum" : made.toLocaleDateString("nl-NL");
+    // Everything is checked before the first change is written.
+    const tally = { images: 0, parts: 0, plants: 0 };
+    const garden = isObj(d.garden) ? cleanGarden(d.garden, tally) : {};
+    const maps = (Array.isArray(d.achtergronden) ? d.achtergronden : []).filter(isObj).slice(0, 100)
+      .map(b => ({ partId: cleanId(b.partId), src: cleanImage(b.src, tally), opacity: cleanNum(b.opacity, 0.2, 1) })).filter(b => b.partId && b.src);
+    const list = [];
+    for (const p of d.plants) {
+      if (!isObj(p)) { tally.plants++; continue; }
+      if (isSystemDoc(p)) continue;
+      const data = cleanPlant(p, tally);
+      if (Object.keys(data).length) list.push({ id: typeof p.id === "string" ? p.id : "", data }); else tally.plants++;
+    }
+    const skipped = [
+      tally.images && `${tally.images} ${tally.images === 1 ? "foto" : "foto's"}`,
+      tally.parts && `${tally.parts} ${tally.parts === 1 ? "tuindeel of vak" : "tuindelen of vakken"}`,
+      tally.plants && `${tally.plants} ${tally.plants === 1 ? "plant" : "planten"}`,
+    ].filter(Boolean).join(", ");
+    const warn = skipped ? `\n\nLet op: dit wordt overgeslagen omdat het ongeldig of onveilig is: ${skipped}.` : "";
+    if (!confirm(`${list.length} planten importeren uit de back-up van ${when}?\n\nPlanten die hier al staan worden bijgewerkt, nieuwe worden toegevoegd. Er wordt niets verwijderd.${warn}`)) return "Importeren geannuleerd.";
     let added = 0, updated = 0;
     try {
-      if (d.garden && typeof d.garden === "object") await setDoc(gardenDocRef, d.garden, { merge: true });
-      for (const b of Array.isArray(d.achtergronden) ? d.achtergronden : []) { // fix-37
-        if (b && b.partId && b.src) await setDoc(doc(plantsCol, BG_PREFIX + b.partId), { type: "achtergrond", partId: b.partId, src: b.src, opacity: b.opacity || null });
-      }
-      for (const p of d.plants) {
-        const { id, ...rest } = p || {};
-        if (!rest || typeof rest !== "object" || isSystemDoc(rest)) continue;
-        if (id && plants.some(x => x.id === id)) { await updateDoc(doc(plantsCol, id), rest); updated++; }
-        else { await addDoc(plantsCol, rest); added++; }
+      if (Object.keys(garden).length) await setDoc(gardenDocRef, garden, { merge: true });
+      for (const b of maps) await setDoc(doc(plantsCol, BG_PREFIX + b.partId), { type: "achtergrond", ...b }); // fix-37
+      for (const { id, data } of list) {
+        if (id && plants.some(x => x.id === id)) { await updateDoc(doc(plantsCol, id), data); updated++; }
+        else { await addDoc(plantsCol, data); added++; }
       }
     } catch (err) { return `Importeren gestopt na ${added + updated} planten: ${err.message}`; }
-    return `Ge\u00efmporteerd: ${added} toegevoegd, ${updated} bijgewerkt.`;
+    return `Ge\u00efmporteerd: ${added} toegevoegd, ${updated} bijgewerkt.` + (skipped ? ` Overgeslagen (ongeldig of onveilig): ${skipped}.` : "");
   }
   $("exportBtn").onclick = async () => { $("backupStatus").textContent = exportGarden() + await storageInfo(); };
   $("backupBannerBtn").onclick = (e) => { e.preventDefault(); toast(exportGarden()); };
@@ -4835,6 +4929,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    if (f.size > IMPORT_MAX_BYTES) { $("backupStatus").textContent = "Dit bestand is te groot voor een back-up van Mijn Tuin (meer dan 100 MB)."; return; } // fix-47
     $("backupStatus").textContent = "Bezig met importeren\u2026";
     $("backupStatus").textContent = await importGarden(await f.text());
   };
@@ -4923,7 +5018,7 @@ Verzin niets: bij twijfel "gevonden": false.`;
       reader.readAsDataURL(file);
     });
   }
-  function escapeHtml(s) { return (s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function escapeHtml(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function placeholderThumb() { return "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="#F0EBDD"/><text x="22" y="27" font-size="20" text-anchor="middle">🌱</text></svg>'); }
 </script>
 <script>

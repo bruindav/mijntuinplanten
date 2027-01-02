@@ -1,7 +1,7 @@
-// fix-46
+// fix-47
 // Service worker voor Mijn Tuin: maakt de app installeerbaar.
 // Netwerk eerst, zodat een nieuwe versie direct zichtbaar is; de cache is alleen de terugval zonder verbinding.
-const CACHE = "mijntuin-fix-46";
+const CACHE = "mijntuin-fix-47";
 // fix-46: foto's uit het deelmenu van de telefoon wachten hier heel even tot de app ze ophaalt.
 const SHARE_CACHE = "mijntuin-gedeeld";
 const SHARE_MAX = 3, SHARE_MAX_BYTES = 30 * 1024 * 1024;
